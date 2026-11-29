@@ -9,6 +9,7 @@ export const TARGETS = [25, 50, 90, 120] as const;
 export type Topic = typeof TOPICS[number];
 export type DailyTarget = typeof TARGETS[number];
 export type Reminder = { hour: number; minute: number; enabled: boolean };
+export const HATCH_TAPS = 2;
 export const BEATS = ['welcome', 'hatch', 'hatched', 'greeting', 'name', 'heart', 'curiosity', 'age', 'topics',
   'discovery', 'tutorial', 'progress', 'duration', 'target', 'plan', 'celebrate', 'reminders', 'premium', 'referral', 'home'] as const;
 export const CHAPTER: Record<typeof BEATS[number],number> = {
@@ -52,7 +53,7 @@ export function restoreProfile(raw: unknown, wasComplete = false, hasExistingAct
     version: 3, step, completed, placedBlock: data.placedBlock === true,
     sessionMinutes: choice([15,25,50] as const,data.sessionMinutes) ? data.sessionMinutes : choice([15,25,50] as const,data.duration) ? data.duration : 25,
     firstDaySeen: data.firstDaySeen === true || (!current && completed && hasVerifiedDay),
-    hatchTaps: current && Number.isInteger(data.hatchTaps) ? Math.max(0, Math.min(3, Number(data.hatchTaps))) : BEATS.indexOf(step) >= 2 ? 3 : 0,
+    hatchTaps: current && Number.isInteger(data.hatchTaps) ? Math.max(0, Math.min(HATCH_TAPS, Number(data.hatchTaps))) : BEATS.indexOf(step) >= 2 ? HATCH_TAPS : 0,
     userName: clean(data.userName, 24), penguinName: clean(data.penguinName, 24) || 'Pip',
     age: choice(AGE_RANGES, data.age) ? data.age : null, topics,
     primary: choice(topics, data.primary) ? data.primary : topics[0] ?? null,

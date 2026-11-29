@@ -1,3 +1,4 @@
+import { withFrontPipArtwork } from './pipFrontAnimation';
 import React, { useMemo } from 'react';
 import { Animated, Image, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
@@ -6,12 +7,13 @@ import { StudyRoomPerformance } from '../components/StudyRoomPerformance';
 import { useHomeMotionState } from '../home/useHomeMotion';
 import { colors } from '../theme';
 import type { CharacterAction, CharacterEmotion } from '../character/CharacterBehaviorController';
+import { HATCH_TAPS } from './profile';
 import { OnboardingPip } from './OnboardingPip';
 
 export const EGG = require('../../assets/environments/onboarding/story-0.png');
 const CRACK = require('../../assets/environments/onboarding/story-1.png');
 const SHELL = require('../../assets/environments/onboarding/story-2.png');
-export const BABY = require('../../assets/environments/onboarding/story-3.png');
+export const BABY = require('../../assets/animations/pip-original/onboarding/neutral.png');
 export const EXTERIOR = require('../../assets/environments/onboarding/exterior.jpg');
 const DOOR = require('../../assets/environments/onboarding/door.png');
 const LANDSCAPE = require('../../assets/environments/onboarding/landscape.jpg');
@@ -26,22 +28,23 @@ export const PROPS: number[] = [
   require('../../assets/environments/onboarding/prop-6.png'),
   require('../../assets/environments/onboarding/prop-7.png'),
 ];
+const hatchScene = require('../../assets/animations/pip-original/scenes/hatch.json');
 const clips = {
   crack: () => require('../../assets/environments/onboarding/crack.json'),
   shake: () => require('../../assets/environments/onboarding/shake.json'),
-  hatch: () => require('../../assets/environments/onboarding/hatch.json'),
-  heart: () => require('../../assets/environments/onboarding/heart.json'),
-  name: () => require('../../assets/environments/onboarding/name.json'),
-  joy: () => require('../../assets/environments/onboarding/joy.json'),
-  notebook: () => require('../../assets/environments/onboarding/notebook.json'),
-  clock: () => require('../../assets/environments/onboarding/clock.json'),
-  enter: () => require('../../assets/environments/onboarding/enter.json'),
+  hatch: () => hatchScene,
+  heart: () => withFrontPipArtwork(require('../../assets/animations/pip-original/scenes/heart.json')),
+  name: () => withFrontPipArtwork(require('../../assets/animations/pip-original/scenes/name.json')),
+  joy: () => withFrontPipArtwork(require('../../assets/animations/pip-original/scenes/joy.json')),
+  notebook: () => withFrontPipArtwork(require('../../assets/animations/pip-original/scenes/notebook.json')),
+  clock: () => withFrontPipArtwork(require('../../assets/animations/pip-original/scenes/clock.json')),
+  enter: () => withFrontPipArtwork(require('../../assets/animations/pip-original/scenes/enter.json')),
 };
 export type Clip = keyof typeof clips;
 
 export type EggClip = Extract<Clip, 'crack' | 'shake' | 'hatch'>;
 
-// Match the resting keyframes of the three 320 × 320 egg clips.
+// Use the same 320 × 320 resting bounds as the hatch timeline.
 const eggArtboard = 320;
 const eggSprite = (x: number, bottom: number, width: number, height: number) => ({
   left: `${(x - width / 2) / eggArtboard * 100}%` as const,
@@ -49,37 +52,38 @@ const eggSprite = (x: number, bottom: number, width: number, height: number) => 
   width: `${width / eggArtboard * 100}%` as const,
   height: `${height / eggArtboard * 100}%` as const,
 });
-const eggPose = eggSprite(160, 280, 183 * .88, 225 * .88);
-const babyPose = eggSprite(159, 275, 181 * .85, 225 * .85);
-const shellPose = eggSprite(260, 288, 225 * .35, 156 * .35);
+const { egg, baby, shell } = hatchScene.meta.igloo.poses;
+const eggPose = eggSprite(egg.x, egg.bottom, egg.width, egg.height);
+const babyPose = eggSprite(baby.x, baby.bottom, baby.width, baby.height);
+const shellPose = eggSprite(shell.x, shell.bottom, shell.width, shell.height);
 
 export function EggHatchingArt({ clip, taps, small, onFinish }: {
   clip?: EggClip; taps: number; small: boolean; onFinish: () => void;
 }) {
   const { motion } = useHomeMotionState();
   const [size, setSize] = React.useState(0);
-  const [readyClip, setReadyClip] = React.useState<EggClip>();
-  const loaded = React.useCallback(() => setReadyClip(clip), [clip]);
   const animation = useMemo(() => clip ? JSON.parse(JSON.stringify(clips[clip]())) as AnimationObject : null, [clip]);
+  const [readyAnimation, setReadyAnimation] = React.useState<AnimationObject | null>(null);
+  const loaded = React.useCallback(() => setReadyAnimation(animation), [animation]);
   const restingTap = clip === 'crack' ? 0 : clip ? 1 : taps;
-  const hatched = restingTap >= 3;
+  const hatched = restingTap >= HATCH_TAPS;
   const glow = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
     if (hatched) {
       glow.setValue(1);
       return;
     }
-    if (clip !== 'hatch' || readyClip !== 'hatch' || !motion) {
+    if (clip !== 'hatch' || readyAnimation !== animation || !motion) {
       glow.setValue(0);
       return;
     }
-    // The shell opens at about the one-second mark in the authored clip.
-    const fade = Animated.timing(glow, { toValue: 1, delay: 850, duration: 450, useNativeDriver: Platform.OS !== 'web' });
+    // The shell opens after a short anticipatory wobble in the authored clip.
+    const fade = Animated.timing(glow, { toValue: 1, delay: 450, duration: 450, useNativeDriver: Platform.OS !== 'web' });
     fade.start();
     return () => fade.stop();
-  }, [clip, glow, hatched, motion, readyClip]);
+  }, [animation, clip, glow, hatched, motion, readyAnimation]);
 
-  return <View pointerEvents="none" accessible={false}
+  return <View pointerEvents={hatched?"box-none":"none"} accessible={false}
     style={[styles.stage, styles.hero, styles.clear, styles.eggStage, small && styles.compactEgg]}
     onLayout={({ nativeEvent: { layout } }) => setSize(Math.min(layout.width, layout.height))}>
     {size > 0 && <View style={{ width: size, height: size }}>
@@ -95,9 +99,9 @@ export function EggHatchingArt({ clip, taps, small, onFinish }: {
         </Svg>
       </Animated.View>}
       <View style={styles.eggShadow} />
-      {(!clip || readyClip !== clip) && <>
-        <Image accessible={false} source={hatched ? BABY : restingTap ? CRACK : EGG}
-          style={[styles.eggArt, hatched ? babyPose : eggPose]} fadeDuration={0} resizeMode="stretch" />
+      {(!clip || readyAnimation !== animation) && <>
+        {hatched?<View style={[styles.eggArt,babyPose]}><OnboardingPip action="idle"/></View>:<Image accessible={false} source={restingTap ? CRACK : EGG}
+          style={[styles.eggArt,eggPose]} fadeDuration={0} resizeMode="stretch"/>}
         {hatched && <Image accessible={false} source={SHELL} style={[styles.eggArt, shellPose]} fadeDuration={0} resizeMode="stretch" />}
       </>}
       {animation && <StudyRoomPerformance key={clip} source={animation} motion={motion} onLoaded={loaded} onFinish={onFinish} />}
@@ -120,16 +124,16 @@ export function StoryArt({ clip, onFinish, small, hero = false, exterior = false
   const showPip = !showMotion || loaded !== data;
   const pipHeight = small ? 122 : hero ? 260 : 180;
   const pipWidth = Math.round(pipHeight * .74);
-  return <View accessible={false} pointerEvents="none" style={[styles.stage, hero && styles.hero, transparent && styles.clear, small && styles.small, exterior && { height: exteriorHeight }]}>
+  return <View accessible={false} pointerEvents="box-none" style={[styles.stage, hero && styles.hero, transparent && styles.clear, small && (hero ? styles.compactEgg : styles.small), exterior && { height: exteriorHeight }]}>
     {!transparent&&<Image source={exterior ? EXTERIOR : LANDSCAPE} resizeMode={exterior ? 'stretch' : 'cover'} style={styles.backdrop} />}
     {!exterior&&<View style={styles.groundShadow} />}
     {exterior&&showPip&&<Image source={DOOR} style={styles.door} resizeMode="stretch" />}
     {showPip && <>
-        {!exterior && <View style={styles.characterAnchor}>
-          <OnboardingPip emotion={emotion} action={showMotion ? 'idle' : action} reactionKey={reactionKey}
+        {!exterior && <View pointerEvents="box-none" style={styles.characterAnchor}>
+          <OnboardingPip interactive={!showMotion} emotion={emotion} action={showMotion ? 'idle' : action} reactionKey={reactionKey}
             style={{ width: pipWidth, height: pipHeight }} />
         </View>}
-        {exterior && <OnboardingPip emotion={emotion} action={showMotion ? 'idle' : action} reactionKey={reactionKey}
+        {exterior && <OnboardingPip interactive={!showMotion} emotion={emotion} action={showMotion ? 'idle' : action} reactionKey={reactionKey}
           style={styles.doorway} />}
         {(prop ?? clip) === 'clock' && <Image source={PROPS[7]} style={styles.prop} resizeMode="contain" />}
         {(prop ?? clip) === 'notebook' && <Image source={PROPS[0]} style={styles.prop} resizeMode="contain" />}

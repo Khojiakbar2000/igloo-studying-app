@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Image, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { AnimationObject } from 'lottie-react-native';
 import type { CharacterAction } from './model';
 import type { WardrobeLayout } from '../home/state';
@@ -21,14 +21,13 @@ const laptopActions: Partial<Record<FittingAction, [number, number]>> = {
   celebrate: segments.actions.celebrate,
 };
 
-export function PipCharacter({ pose, animation, equipment, conceptImage, style, motion }: {
+export function PipCharacter({ pose, animation, equipment, style, motion }: {
   pose: FittingPose; animation: FittingAction; equipment: WardrobeLayout;
-  conceptImage?: ImageSourcePropType; style?: StyleProp<ViewStyle>; motion: boolean;
+  style?: StyleProp<ViewStyle>; motion: boolean;
 }) {
-  if (pose === 'standing') return <PipWardrobePreview equipped={equipment} action={animation === 'blink' || animation === 'look' || animation === 'stretch' ? 'idle' : animation} conceptImage={conceptImage} style={style} motion={motion} />;
+  if (pose === 'standing') return <PipWardrobePreview equipped={equipment} action={animation === 'blink' || animation === 'look' || animation === 'stretch' ? 'idle' : animation} style={style} motion={motion} />;
   return <View testID="pip-wardrobe-preview" style={[styles.stage, style]}>
-    {conceptImage ? <Image source={conceptImage} resizeMode="contain" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} /> :
-      pose === 'sitting' ? <ChairEquipment frame={13} equipped={equipment} /> :
+    {pose === 'sitting' ? <ChairEquipment frame={13} equipped={equipment} /> :
         <StudyPreview outfit={equipment} motion={motion} action={animation} />}
   </View>;
 }

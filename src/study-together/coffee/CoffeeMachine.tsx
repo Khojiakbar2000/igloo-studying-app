@@ -26,7 +26,7 @@ const cups = {
 const audio = require('../../../assets/audio/study-together-coffee/brew.wav');
 const brew = require('../../../assets/animations/study-together-coffee/brew.json');
 const waiting = require('../../../assets/animations/study-together-coffee/waiting.json');
-const service = require('../../../assets/animations/study-together-coffee/serve.json');
+const service = require('../../../assets/animations/pip-original/scenes/coffee.json');
 const drinkArt = require('../../../assets/animations/study-together-coffee/drink-art.json');
 
 type Template = typeof brew;
@@ -82,7 +82,7 @@ export function coffeeStatus(coffee: Controller, companion = 'Pip') {
   if (!order) return coffee.enjoyed ? `${companion} enjoyed ${findDrink(coffee.enjoyed).label.toLowerCase()}.` : null;
   const name = findDrink(order.drink).label;
   if (order.phase === 'brewing') return `Preparing ${name}…`;
-  if (order.phase === 'serving') return `${companion} is collecting ${name.toLowerCase()}.`;
+  if (order.phase === 'serving') return `${companion} is enjoying ${name.toLowerCase()}.`;
   return coffee.eligible ? `${name} is ready for ${companion}.` : `${name} is ready. ${companion} will collect it at break time.`;
 }
 

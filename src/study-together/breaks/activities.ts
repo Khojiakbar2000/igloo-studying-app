@@ -2,7 +2,6 @@ import type { TimerMode, TimerStatus } from '../../state/timer';
 
 export const BREAK_ACTIVITIES = [
   { id: 'stretch', label: 'Stretch', status: 'Pip is stretching.', weight: 4 },
-  { id: 'walk', label: 'Walk', status: 'Pip is taking a little walk.', weight: 3 },
   { id: 'drink', label: 'Drink', status: 'Pip is taking a drink break.', weight: 2 },
   { id: 'nap', label: 'Nap', status: 'Pip is taking a short nap.', weight: 4 },
   { id: 'window', label: 'Look Outside', status: 'Pip is looking out the window.', weight: 3 },

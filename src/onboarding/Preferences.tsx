@@ -10,7 +10,8 @@ import { useStudyProfile } from './ProfileProvider';
 import { usePomodoro } from '../state/PomodoroContext';
 
 export function StoryButton({ label, onPress, quiet, disabled }: { label: string; onPress: () => void; quiet?: boolean; disabled?: boolean }) {
-  return <Button label={label} onPress={onPress} disabled={disabled} variant={quiet ? 'secondary' : 'primary'} />;
+  return <Button label={label} onPress={onPress} disabled={disabled} variant={quiet ? 'secondary' : 'primary'}
+    style={quiet ? undefined : { backgroundColor: colors.ink }} />;
 }
 export function Choice({ label, description, image, checked, onPress }: { label:string; description?:string; image?:number; checked:boolean; onPress:()=>void }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ selected:checked }} accessibilityLabel={label} onPress={onPress}

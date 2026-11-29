@@ -70,7 +70,7 @@ export const WARDROBE_EQUIPMENT_DATA: Record<string, EquipmentDefinitionData> = 
 };
 
 export const WARDROBE_CATALOG_DATA: WardrobeProductData[] = [
-  { id: 'cozy-headphones', name: 'Cozy Headphones', description: 'Soft ice-blue ear cushions and a warm padded band.', price: 0, rarity: 'everyday', categories: ['headwear', 'accessories'], thumbnail: 'headphones', parts: { head: 'cozy-headphones' } },
+  { id: 'cozy-headphones', name: 'Cozy Headphones', description: 'Soft ice-blue ear cushions and a warm padded band.', price: 0, rarity: 'everyday', categories: ['headwear', 'accessories'], thumbnail: 'headphones', available: false, parts: { head: 'cozy-headphones' } },
   { id:'gift-hat', name:'Blue knitted hat', description:'A soft blue knit from a study gift.', price:0, giftOnly:true, rarity:'everyday', categories:['headwear'], thumbnail:'giftHatThumb', parts:{ head:'gift-hat' } },
   { id:'gift-backpack', name:'Penguin backpack', description:'A little pack for Pip’s winter walks.', price:0, giftOnly:true, rarity:'special', categories:['accessories'], thumbnail:'giftBackpackThumb', parts:{ back:'gift-backpack' } },
   { id: 'scarf-teal', name: 'Sea-glass Knit', description: 'Pip’s original cozy teal scarf.', price: 0, rarity: 'everyday', categories: ['neckwear'], thumbnail: 'scarfTealThumb', parts: { neck: 'scarf-teal' } },
@@ -78,10 +78,7 @@ export const WARDROBE_CATALOG_DATA: WardrobeProductData[] = [
   { id: 'round-glasses', name: 'Bookworm Specs', description: 'Warm bronze frames for curious little eyes.', price: 60, rarity: 'everyday', categories: ['eyewear'], thumbnail: 'glassesThumb', parts: { face: 'round-glasses' } },
   { id: 'scarf-berry', name: 'Cranberry Knit', description: 'The familiar cozy scarf in a berry red.', price: 35, rarity: 'everyday', categories: ['neckwear'], thumbnail: 'scarfBerryThumb', parts: { neck: 'scarf-berry' } },
   { id: 'scarf-lavender', name: 'Sage Snowfall', description: 'A soft sage take on Pip’s knitted scarf.', price: 35, rarity: 'everyday', categories: ['neckwear'], thumbnail: 'scarfLavenderThumb', parts: { neck: 'scarf-lavender' } },
-  { id: 'knight-set', name: 'Little Snow Knight', description: 'A complete, animated knight look made just for Pip.', price: 240, rarity: 'legendary', categories: ['costumes'], thumbnail: 'knightThumb', skin: 'knight-storybook', skinCovers: ['head','neck','body','back','leftFlipper','rightFlipper','leftFoot','rightFoot'], available: true, parts: {
-    head: 'knight-helmet', body: 'knight-chest', back: 'knight-cape',
-    leftFlipper: 'knight-flipper-left', rightFlipper: 'knight-flipper-right', leftFoot: 'knight-boot-left', rightFoot: 'knight-boot-right',
-  } },
+  { id: 'knight-set', name: 'Snow Knight Helmet', description: 'A little silver helmet to wear with Pip’s cozy scarf.', price: 240, rarity: 'legendary', categories: ['headwear'], thumbnail: 'helmetThumb', available: true, parts: { head: 'knight-helmet' } },
   { id: 'winter-explorer', name: 'Cozy Winter Explorer', description: 'A warm pine-green coat, knit cap, and sturdy snow boots.', price: 180, rarity: 'special', categories: ['costumes'], thumbnail: 'winterExplorerThumb', skin: 'winter-explorer', skinCovers: ['head','neck','body','back','leftFlipper','rightFlipper','leftFoot','rightFoot'], available: false, parts: {} },
   { id: 'little-wizard', name: 'Little Wizard', description: 'A starry sage robe and a tuft-friendly pointed hat.', price: 220, rarity: 'special', categories: ['costumes'], thumbnail: 'wizardThumb', skin: 'little-wizard', skinCovers: ['head','neck','body','back','leftFlipper','rightFlipper'], available: false, parts: {} },
   { id: 'royal-pip', name: 'Royal Pip', description: 'A tiny crown and a soft cranberry cape with gold trim.', price: 200, rarity: 'special', categories: ['costumes'], thumbnail: 'royalThumb', skin: 'royal-pip', skinCovers: ['head','neck','body','back'], available: false, parts: {} },

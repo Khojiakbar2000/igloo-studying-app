@@ -1,3 +1,4 @@
+import { withPipArtwork } from '../../character/pipAnimation';
 import { useCompanionName } from '../../onboarding/ProfileProvider';
 import { Chevron, IconButton } from '../../ui/Controls';
 import { SheetSurface } from '../../ui/Overlay';
@@ -10,7 +11,7 @@ import { StudyRoomPerformance } from '../../components/StudyRoomPerformance';
 import { useHomeMotionState } from '../../home/useHomeMotion';
 import { BREAK_ACTIVITIES, type BreakActivity, type BreakPerformance } from './activities';
 
-const sequence: AnimationObject = require('../../../assets/animations/study-together-breaks/activities.json');
+const sequence: AnimationObject = withPipArtwork(require('../../../assets/animations/pip-original/scenes/breaks.json'));
 const ranges: Record<BreakPerformance, [number, number]> = require('../../../assets/animations/study-together-breaks/ranges.json');
 
 export function BreakActivityStage({ activity, id, onVisible, onFinish }: {
@@ -72,11 +73,6 @@ function ActivityIcon({ id }: { id: BreakActivity }) {
     <Path d="M10 21C6 20 5 16 3 13M22 21c4-1 5-5 7-8" fill="none" stroke={plush} strokeWidth={4} strokeLinecap="round" />
     <Ellipse cx={16} cy={20} rx={8} ry={8} fill={plush} /><Ellipse cx={16} cy={18} rx={5} ry={5} fill="#f2d4ac" />
     <Path d="m10 8 2 3m4-7v4m6 0-2 3" stroke={brass} strokeWidth={1.7} strokeLinecap="round" />
-  </Svg>;
-  if (id === 'walk') return <Svg viewBox="0 0 32 32" width={27} height={27}>
-    <Ellipse cx={10} cy={21} rx={5} ry={7} fill="#d3884a" transform="rotate(24 10 21)" />
-    <Ellipse cx={22} cy={11} rx={5} ry={7} fill="#d3884a" transform="rotate(24 22 11)" />
-    <Path d="m5 23 8 3m5-13 7 3" stroke={ink} strokeWidth={1.3} strokeLinecap="round" opacity={.45} />
   </Svg>;
   if (id === 'drink') return <Svg viewBox="0 0 32 32" width={27} height={27}>
     <Path d="M23 13h2c6 0 5 8-2 8M8 28h17M13 9c-5-3 4-4 1-7m5 7c-4-3 5-4 2-7" stroke={ink} fill="none" strokeWidth={1.7} strokeLinecap="round" />

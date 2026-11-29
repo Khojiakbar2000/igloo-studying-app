@@ -1,14 +1,14 @@
 import { Overlay } from '../ui/Overlay';
 import { colors, type, ui } from '../theme';
 import React, { useMemo, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { studyMilestones } from '../awards/progression';
 import { dailySummary, localDateKey, studyStreak } from '../state/dailyGoals';
 import { usePomodoro } from '../state/PomodoroContext';
 import { useHomeMotionState } from '../home/useHomeMotion';
 import { useStudyProfile } from './ProfileProvider';
-import { BABY, StoryArt } from './StoryArt';
-import { companionName } from './profile';
+import { StoryArt } from './StoryArt';
+import { StudyWidget } from './StudyWidget';
 import { StoryButton } from './Preferences';
 
 export function FirstStudyDay({ enabled, onExplore }: { enabled: boolean; onExplore: () => void }) {
@@ -30,22 +30,15 @@ export function FirstStudyDay({ enabled, onExplore }: { enabled: boolean; onExpl
     <View style={styles.shade}>
       <View accessibilityViewIsModal style={styles.panel}>
         {widget ? <>
-          <Text accessibilityRole="header" style={styles.title}>Take your study buddy everywhere!</Text>
-          <View style={styles.widget}>
-            <Image accessible={false} source={BABY} resizeMode="contain" style={styles.widgetArt} />
-            <View style={styles.widgetDetails}>
-              <Text style={styles.widgetName}>{companionName(profile)}</Text>
-              <Text style={styles.widgetProgress}>{focused} / {profile.target} minutes today</Text>
-              <Text style={styles.widgetProgress}>{streak} {streak===1?'day':'days'} of study in a row</Text>
-              <StoryButton quiet label="Open Igloo" onPress={()=>{update({firstDaySeen:true});onExplore();}} />
-            </View>
-          </View>
-          <Text style={styles.subtitle}>Widget preview. Installation isn’t available in this build.</Text>
-          <StoryButton label="Maybe later" onPress={()=>update({firstDaySeen:true})} />
+          <Text accessibilityRole="header" style={styles.title}>Home screen widget</Text>
+          <StudyWidget focused={focused} target={profile.target} streak={streak} />
+          <Text style={styles.subtitle}>This is an in-app preview.</Text>
+          <StoryButton label="Open My Igloo" onPress={() => { update({firstDaySeen:true}); onExplore(); }} />
+          <StoryButton quiet label="Back to your study day" onPress={() => setWidget(false)} />
         </> : <>
         <StoryArt clip="joy" small />
-        <Text accessibilityRole="header" style={styles.title}>1 DAY STREAK!</Text>
-        <Text style={styles.subtitle}>Your first day of studying together!</Text>
+        <Text accessibilityRole="header" style={styles.title}>Your first study day</Text>
+        <Text style={styles.subtitle}>One day on the calendar. Keep going at your own pace.</Text>
         <View style={styles.calendar}>{weeks.map(date=>{
           const key = localDateKey(date);
           const done=verifiedDays.includes(key);
@@ -62,13 +55,10 @@ export function FirstStudyDay({ enabled, onExplore }: { enabled: boolean; onExpl
   </Overlay>;
 }
 const styles=StyleSheet.create({
-  shade:{ ...ui.shade, backgroundColor: 'transparent' },
-  panel:{ ...ui.dialog, padding:14, gap:10 },
+  shade:{ ...ui.shade },
+  panel:{ ...ui.dialog, padding:18, gap:12 },
   title:{ ...type.heading, color: colors.ink, textAlign:'center' },
-  subtitle:{color:colors.ink,fontSize:15,textAlign:'center'},
-  widget:{flexDirection:'row',alignItems:'center',backgroundColor:colors.ice,borderRadius:17,padding:8,gap:7},
-  widgetArt:{width:84,height:98},widgetDetails:{flex:1,gap:4},widgetName:{color:colors.ink,fontWeight:'900',fontSize:17},
-  widgetProgress:{color:colors.link,fontSize:13},
+  subtitle:{...type.body,color:colors.muted,textAlign:'center'},
   calendar:{flexDirection:'row',justifyContent:'space-between',gap:3},
   day:{flex:1,alignItems:'center',paddingVertical:7,backgroundColor:colors.ice,borderRadius:8},done:{backgroundColor:colors.gold},
   dayText:{color:colors.ink,fontSize:10,fontWeight:'700'},dateText:{color:colors.ink,fontSize:14,fontWeight:'800',marginTop:3},

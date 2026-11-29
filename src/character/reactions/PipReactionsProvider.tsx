@@ -15,6 +15,7 @@ type PipReactions = {
   lastFinished: PipReaction | null;
   reportFinished: (reaction: PipReaction) => void;
   requestRestReaction: (reaction: 'look' | 'celebrate' | 'smile' | 'wave' | 'stretch') => void;
+  playWithPip: () => void;
   debug: (reaction: PipReaction) => void;
   override: PipPhase | null;
   debugPhase: (phase: PipPhase | null) => void;
@@ -35,6 +36,7 @@ export function PipReactionsProvider({ children }: { children: React.ReactNode }
   const previous = useRef<{ completed: number; focusId: string | null } | null>(null);
   const nextId = useRef(1);
   const claimed = useRef(0);
+  const playIndex = useRef(0);
   const [extendedAt] = useState(extendedFocusThreshold);
   const time = useRef({ focusTotalMs, activeFocus });
   time.current = { focusTotalMs, activeFocus };
@@ -85,6 +87,12 @@ export function PipReactionsProvider({ children }: { children: React.ReactNode }
     const cue = { id: ++nextId.current, reaction };
     setCue(current => current ?? cue);
   }, [actualPhase, hydrated, status]);
+  const playWithPip = useCallback(() => {
+    if (cue || !hydrated || actualPhase === 'study' || status === 'paused') return;
+    const reactions = ['wave', 'celebrate', 'stretch', 'smile', 'look'] as const;
+    requestRestReaction(reactions[playIndex.current % reactions.length]);
+    playIndex.current += 1;
+  }, [actualPhase, cue, hydrated, requestRestReaction, status]);
   const debug = useCallback((reaction: PipReaction) => { if (__DEV__) request(reaction); }, [request]);
   const debugPhase = useCallback((next: PipPhase | null) => {
     if (!__DEV__) return;
@@ -92,8 +100,8 @@ export function PipReactionsProvider({ children }: { children: React.ReactNode }
     setOverride(next);
   }, []);
   const value = useMemo(() => ({
-    phase, cue, seated, coffeeAllowed, hasExtendedFocus, claimCue, finishCue, clip, reportClip, lastFinished, reportFinished, requestRestReaction, debug, override, debugPhase,
-  }), [phase, cue, seated, coffeeAllowed, hasExtendedFocus, claimCue, finishCue, clip, reportClip, lastFinished, reportFinished, requestRestReaction, debug, override, debugPhase]);
+    phase, cue, seated, coffeeAllowed, hasExtendedFocus, claimCue, finishCue, clip, reportClip, lastFinished, reportFinished, requestRestReaction, playWithPip, debug, override, debugPhase,
+  }), [phase, cue, seated, coffeeAllowed, hasExtendedFocus, claimCue, finishCue, clip, reportClip, lastFinished, reportFinished, requestRestReaction, playWithPip, debug, override, debugPhase]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

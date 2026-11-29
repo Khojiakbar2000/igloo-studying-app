@@ -1,6 +1,7 @@
 import type { WardrobeLayout } from '../home/state';
 import { WARDROBE_EQUIPMENT_DATA, type EquipmentSlot } from './model';
-import type { PoseAnchors } from './poseAnchors';
+import { frontAnchors, type PoseAnchors } from './poseAnchors';
+import { currentWardrobeAppearance } from './appearance';
 
 type Art = { w: number; h: number; p: string };
 const artwork: Record<string, Art> = require('../../assets/wardrobe/items/fitted-lottie-art.json');
@@ -9,9 +10,11 @@ const dyes: Record<string, Record<string, Art & { x: number; y: number }>> = req
 export type Fit = { id: string; art: Art; x: number; y: number; width: number; height: number; rotation: number; behind: boolean };
 type Perspective = 'standing' | 'chair' | 'laptop';
 
+const frontScarfTails: Record<string,Art> = require('../../assets/wardrobe/items/front-scarf-tails.json');
 const bodySlots: EquipmentSlot[] = ['back', 'body', 'neck', 'face', 'head'];
 
 export function bodyFittings(outfit: WardrobeLayout, pose: Perspective, points: PoseAnchors, usePaintedKnight = false, cel?: string): Fit[] {
+  outfit = currentWardrobeAppearance(outfit);
   const [left, top, headWidth, eyeX, eyeY, farEyeX, farEyeY] = points;
   const result: Fit[] = [];
   const standing = pose === 'standing';
@@ -127,4 +130,21 @@ export function limbFitting(id: string): Fit | undefined {
   const attachment = WARDROBE_EQUIPMENT_DATA[id]?.attachment;
   if (!art || !attachment || attachment.frame === 'body') return undefined;
   return { id, art, x: art.w / 2 - attachment.anchor.x, y: art.h / 2 - attachment.anchor.y, width: art.w, height: art.h, rotation: 0, behind: false };
+}
+
+/** Fit existing purchased equipment to the front view without changing saved layouts. */
+export function frontFittings(outfit: WardrobeLayout, cel: string): Fit[] {
+  outfit = currentWardrobeAppearance(outfit);
+  const fits = bodyFittings(outfit, 'standing', frontAnchors).filter(fit => fit.id !== 'scarf-teal');
+  const bounds = (fit: Fit, content: number[], target: number[], mirror = false): Fit => {
+    const [l,t,r,b]=content,[x,y,w,h]=target, sx=w/(r-l),sy=h/(b-t);
+    return {...fit,x:x+w/2+(fit.art.w/2-(l+r)/2)*sx*(mirror?-1:1),y:y+h/2+(fit.art.h/2-(t+b)/2)*sy,width:fit.art.w*sx*(mirror?-1:1),height:fit.art.h*sy,rotation:0};
+  };
+  const result = fits.map(fit => {
+    if(fit.id==='scarf-berry'||fit.id==='scarf-lavender') return bounds(fit,[37,276,282,393],[45,333,320,163],true);
+    if(fit.id==='knight-helmet') return {...fit,x:215,y:139,width:302,height:164,rotation:0};
+    return fit;
+  });
+  if(outfit.neck&&frontScarfTails[outfit.neck])result.unshift({id:outfit.neck+'-back-tail',art:frontScarfTails[outfit.neck],x:54,y:440,width:42,height:114,rotation:17,behind:false});
+  return result;
 }

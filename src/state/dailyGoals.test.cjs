@@ -136,8 +136,9 @@ test('Boutique try-on matches purchased and equipped outfits through costume cha
  }
  assert.equal(current.wardrobe.equipped.skin, undefined);
  current = home.equipWardrobe(current, knight.id);
- assert.equal(current.wardrobe.equipped.skin, 'knight-storybook');
- assert.equal(current.wardrobe.equipped.neck, undefined);
+ assert.equal(current.wardrobe.equipped.skin, undefined);
+ assert.equal(current.wardrobe.equipped.head, 'knight-helmet');
+ assert.equal(current.wardrobe.equipped.neck, 'scarf-berry');
  assert.equal(current.wardrobe.equipped.face, 'round-glasses');
  const restored = home.restoreHome(JSON.parse(JSON.stringify(current)), []);
  assert.deepEqual(restored.wardrobe.equipped, current.wardrobe.equipped);
@@ -585,6 +586,10 @@ test('onboarding resumes saved story and preserves existing users and legacy nam
  const draft=onboarding.restoreProfile({version:3,step:'hatch',hatchTaps:2,penguinName:'Mochi',age:'18–24',topics:['Languages','Coding','Coding'],primary:'Coding',target:90});
  assert.equal(draft.step,'hatch');
  assert.equal(draft.hatchTaps,2);
+ assert.equal(onboarding.HATCH_TAPS,2);
+ assert.equal(onboarding.restoreProfile({version:3,step:'hatch',hatchTaps:3}).hatchTaps,2);
+ assert.equal(onboarding.restoreProfile({version:3,step:'hatch',hatchTaps:1}).hatchTaps,1);
+ assert.equal(onboarding.restoreProfile({step:'celebration'}).hatchTaps,2);
  assert.equal(onboarding.companionName(draft),'Mochi');
  assert.deepEqual(draft.topics,['Languages','Coding']);
  assert.equal(draft.target,90);

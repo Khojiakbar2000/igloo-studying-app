@@ -1,25 +1,15 @@
 # Igloo continuation note
 
-## Wardrobe · 2026-11-28
+## Study widget design
 
-Headwear fittings in `src/wardrobe/fitting.ts` now span Pip’s head and draw the headphone band in front. The direct wardrobe preview saves real equipment by default; `demo=1` enables samples. RoomCharacter preserves equipped headwear at rest. Mobile Chrome verified Equip, three poses, Today, profile, room, and reload for both items. Captures are `/private/tmp/headwear-*.png`. Typecheck and five fitting tests pass. Native rendering remains unverified.
+`src/onboarding/StudyWidget.tsx` uses a new ImageGen illustration of Pip holding a glowing star lantern as the full card background (`assets/environments/onboarding/pip-star-lantern-widget.jpg`). FirstStudyDay uses real data. `?preview=study-widget` shows labeled sample data in development. Native installation remains unimplemented. Typecheck passed.
 
-## Palette and Today · 2026-11-27
+## Full phone onboarding redesign
 
-App-wide winter tokens live in `src/theme.ts`. Today uses half-scale Pip and a scene progress footer. Typecheck, 50 state tests, and web export passed.
+User expanded the brief to all onboarding after asking for a phone-first app layout. The three added intro screens retain one column and a separate progress key. The original story now shares the intro palette, backdrop and buttons. Story moments use framed illustrated scenes and centered serif copy. Setup steps keep compact artwork, readable choices and fixed bottom actions. The first-study-day dialog has a clearer scrim and calmer copy. Existing beat order, hatch animation, saved profile data, reminders and completion logic remain intact.
 
-## Onboarding · 2026-11-22
+60 focused onboarding/state tests and typecheck passed. Chrome showed the daily focus target screen at phone width while the user proceeded through the preview. Native simulator unavailable. Preview http://localhost:8082/?preview=onboarding. Web export path: `/private/tmp/igloo-full-story-export`.
 
-Pip’s layered animation is implemented in `src/onboarding/OnboardingPip.tsx` and `pipStorybookMotion.ts`. The flow retains authored Lottie story clips. Chrome (390×844) covered all 20 screens, wave, breathing, blinking, celebration, name and goal selection, discovery taps, and reduced motion. Typecheck and both onboarding reminder tests passed. If onboarding resumes, verify native iOS and Android playback.
+## Preserve prior work
 
-
-
-## Room concepts · 2026-11-14
-
-`App.tsx` wires My Igloo and Study Together concepts through `RoomCharacterOverlay`. The chair sequence uses constant root scale and raster contact, settle, and rest poses under `assets/animations/pip-chair-performance/`. `RoomCharacter.web.tsx` preloads via hidden `Image` elements, and the overlay sets the initial floor anchor before preloading finishes. Web export passed after the preload fix. Supabase multiplayer remains unimplemented.
-
-
-
-## Working tree and Git
-
-Release verified on 2026-11-28 with TypeScript, 55 tests, and web export. Deployment follows develop commit/push, master merge/push, then Vercel production verification. Local agent tooling stays uncommitted.
+Helmet-only wardrobe (legacy `knight-set`), retired headphones/armor hidden while ownership retained. Shared saved outfits feed Pip and room views; 73 prior tests passed. Cranberry scarf was equipped during prior room-persistence QA. Front Pip reactions, original sofa Pip, disabled walking/upright, authored egg/hatch timing, saved purchases/layouts, shared chrome and compact You/streaks remain intact. Separate Rive lab in `experiments/pip-rive-lab/` stays isolated. Work uncommitted; `.agents/` and `.codex/` stay uncommitted.

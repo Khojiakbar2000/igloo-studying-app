@@ -1,3 +1,4 @@
+import { Pip } from '../character/Pip';
 import { PANORAMA_BED_PATH } from '../home/panorama';
 import { useCompanionName } from '../onboarding/ProfileProvider';
 import { Chevron, IconButton } from '../ui/Controls';
@@ -97,55 +98,17 @@ export function SofaActions({ open, onClose, onSelect, queued, onCancel }: {
   </View>;
 }
 
-const walk = [
-  require('../../assets/animations/igloo-penguin-walk/frame-01.png'),
-  require('../../assets/animations/igloo-penguin-walk/frame-02.png'),
-  require('../../assets/animations/igloo-penguin-walk/frame-03.png'),
-  require('../../assets/animations/igloo-penguin-walk/frame-04.png'),
-];
-const blanket = require('../../assets/animations/study-together-breaks/nap.png');
-
 export function BedPip({ resting, onHome, original, panoramic = false }: { resting: boolean; onHome: Action; original: boolean; panoramic?: boolean }) {
   const companion = useCompanionName();
-  const reduced = useReducedMotion();
-  const progress = useSharedValue(0);
-  const breath = useSharedValue(0);
-  const [phase, setPhase] = useState<'walk' | 'sleep'>('walk');
-  const [frame, setFrame] = useState(0);
   const callback = React.useRef(onHome);
   callback.current = onHome;
-  useEffect(() => {
-    setPhase('walk');
-    progress.value = withTiming(resting ? 1 : 0, { duration: reduced ? 0 : 1750 });
-    const settle = setTimeout(() => { if (resting) setPhase('sleep'); else callback.current(); }, reduced ? 0 : 1750);
-    return () => clearTimeout(settle);
-  }, [progress, reduced, resting]);
-  useEffect(() => {
-    if (reduced) return;
-    const tick = setInterval(() => {
-      if (phase === 'walk') setFrame(old => (old + 1) % walk.length);
-      else breath.value = withSequence(withTiming(1, { duration: 850 }), withTiming(0, { duration: 850 }));
-    }, phase === 'walk' ? 140 : 2200);
-    return () => clearInterval(tick);
-  }, [breath, phase, reduced]);
-  const position = useAnimatedStyle(() => {
-    // From the chair, follow the clear aisle, then turn left toward the bed.
-    const t = progress.value;
-    if (panoramic) {
-      const [start, aisle, bed] = PANORAMA_BED_PATH;
-      const from = t < .5 ? start : aisle;
-      const to = t < .5 ? aisle : bed;
-      const u = t < .5 ? 2 * t : 2 * t - 1;
-      return { left: `${from[0] + (to[0] - from[0]) * u}%`, top: `${from[1] + (to[1] - from[1]) * u}%`, transform: [{ scaleY: 1 + breath.value * .019 }] };
-    }
-    const x = t < .49 ? 49 - t * 13 : 42.63 - (t - .49) * (original ? 49 : 53);
-    const y = t < .49 ? 49 + t * 51 : 74 + (t - .49) * (original ? 2 : 8);
-    return { left: `${x}%`, top: `${y}%`, transform: [{ scaleY: 1 + breath.value * .019 }] };
-  });
-  return <Animated.View pointerEvents="none" accessibilityLabel={phase === 'sleep' ? `${companion} asleep under a blanket` : `${companion} walking`} style={[styles.bedPip, panoramic && styles.panoramaBedPip, position]}>
-    <Image source={phase === 'sleep' ? blanket : walk[frame]} resizeMode="contain" style={styles.fill} />
-    {phase === 'sleep' && <Text style={styles.zzz}>z z z</Text>}
-  </Animated.View>;
+  useEffect(() => { if (!resting) callback.current(); }, [resting]);
+  if (!resting) return null;
+  const [left, top] = panoramic ? PANORAMA_BED_PATH[2] : [42.63 - .51 * (original ? 49 : 53), 74 + .51 * (original ? 2 : 8)];
+  return <View pointerEvents="none" accessibilityLabel={`${companion} asleep under a blanket`} style={[styles.bedPip, panoramic && styles.panoramaBedPip, { left: `${left}%`, top: `${top}%` }]}>
+    <Pip pose="sleeping" action="sleep" />
+    <Text style={styles.zzz}>z z z</Text>
+  </View>;
 }
 
 export function useFurnitureRest(available: boolean) {

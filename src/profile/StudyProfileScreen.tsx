@@ -1,6 +1,6 @@
 import { constructionStageLabels } from '../home/winter/construction';
-import { Button, IconButton, ScreenHeader } from '../ui/Controls';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { IconButton, ScreenHeader, Segmented } from '../ui/Controls';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -14,10 +14,12 @@ import type { WardrobeLayout } from '../home/state';
 import { useHomeMotionState } from '../home/useHomeMotion';
 import { companionName } from '../onboarding/profile';
 import { useStudyProfile } from '../onboarding/ProfileProvider';
-import { recordedFocusSpans, shiftLocalDate, studyStreak, type FocusSpan } from '../state/dailyGoals';
+import { recordedFocusSpans, studyStreak, type FocusSpan, type FocusSession } from '../state/dailyGoals';
 import { usePomodoro } from '../state/PomodoroContext';
 import { CONSTRUCTION_MILESTONES, iglooConstruction } from '../state/timer';
 import { PipWardrobePreview } from '../wardrobe/PipWardrobePreview';
+import { demoContributionSessions } from './contributionsDemo';
+import { ContributionCalendar } from './ContributionCalendar';
 import { ProfileIcon } from './ProfileIcon';
 import { ProfileSettings, type SettingsPage } from './ProfileSettings';
 import { duration, journalDate, journalWeek, STREAK_MILESTONES } from './studyJournal';
@@ -25,7 +27,7 @@ import { palette, styles as s } from './profileStyles';
 import { colors, motion } from '../theme';
 
 const snowyArt = require('../../assets/environments/arctic/arctic-twilight-mobile.jpg');
-const standing = require('../../assets/animations/pip/storybook/character/standing-fallback.png');
+const standing = require('../../assets/animations/pip-original/onboarding/neutral.png');
 const iglooArt = require('../../assets/animations/pip/winter/construction/igloo-complete.png');
 const snowflakeArt = awardSprites['focus-explorer'];
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -42,6 +44,15 @@ export function StudyProfileScreen(routes: Routes) {
   const study = useMemo(() => studyMilestones(timer.sessions), [timer.sessions]);
   const activity = useMemo(() => recordedFocusSpans(timer, Date.now(), timer.endAt), [timer.sessions, timer.activeFocus, timer.endAt, timer.remainingMs]);
   const streak = useMemo(() => studyStreak(study.verifiedDays, today), [study, today]);
+  const demo = __DEV__ && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('streaks') === 'demo';
+  const streakSessions = useMemo(() => demo ? demoContributionSessions(today) : timer.sessions, [demo,today,timer.sessions]);
+  const shownStudy = useMemo(() => demo ? studyMilestones(streakSessions) : study,[demo,streakSessions,study]);
+  const shownStreak = useMemo(() => demo ? studyStreak(shownStudy.verifiedDays,today) : streak, [demo,shownStudy,today,streak]);
+  const shownActivity = demo ? shownStudy.verifiedSpans : activity;
+  const journalScroll = useRef<ScrollView>(null);
+  const [section,setSection] = useState<'activity'|'collection'>('activity');
+  const [weeklyOpen,setWeeklyOpen] = useState(false);
+  const weekTotal = useMemo(() => journalWeek(today,false,shownActivity).reduce((sum,day) => sum+day.focusMs,0),[today,shownActivity]);
   const [settings, setSettings] = useState<SettingsPage | null>(null);
   const [openedFromMenu, setOpenedFromMenu] = useState(false);
   const [portraitVisible, setPortraitVisible] = useState(true);
@@ -53,39 +64,32 @@ export function StudyProfileScreen(routes: Routes) {
   const outfit = timer.home.wardrobe.equipped;
 
   return <View style={s.screen}>
-    <ScrollView style={s.scroll} contentContainerStyle={s.content}
+    <ScrollView ref={journalScroll} style={s.scroll} contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" pointerEvents={settings ? 'none' : 'auto'}
       aria-hidden={settings !== null} accessibilityElementsHidden={settings !== null} importantForAccessibility={settings ? 'no-hide-descendants' : 'auto'}
-      onScroll={event => setPortraitVisible(event.nativeEvent.contentOffset.y < 225)} scrollEventThrottle={100}>
+      onScroll={event => setPortraitVisible(event.nativeEvent.contentOffset.y < 185)} scrollEventThrottle={100}>
       <ScreenHeader title="You" style={{ paddingHorizontal: 0 }} actions={<IconButton label="Profile settings" onPress={() => openSettings('menu')}>
         <ProfileIcon name="settings" size={22} color={palette.accent} />
       </IconButton>} />
       <ProfileHero outfit={outfit} companion={companion}
         name={profile.userName.trim() || 'You'} active={!settings && portraitVisible} />
-      {hydrated && <>
-        <StudyOverview focused={timer.focusTotalMs} completed={study.progress.sessions} streak={streak} />
-        <WeeklyActivity today={today} spans={activity} target={profile.target} />
-        <StreakCalendar today={today} verifiedDays={study.verifiedDays} streak={streak} />
+      <Segmented label="Profile section" value={section} onChange={value => {setSection(value);journalScroll.current?.scrollTo({y:0,animated:false});}}
+        options={[{id:'activity',label:'Activity'},{id:'collection',label:'Collection'}]} />
+      {hydrated && section === 'activity' && <>
+        <StudyOverview focused={demo?shownStudy.progress.time:timer.focusTotalMs} completed={shownStudy.progress.sessions} streak={shownStreak} />
+        <StreakCalendar today={today} sessions={streakSessions} streak={shownStreak} demo={demo} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Weekly activity" aria-expanded={weeklyOpen}
+          accessibilityState={{expanded:weeklyOpen}} onPress={() => setWeeklyOpen(value => !value)} style={[s.card,s.compactRow]}>
+          <View style={s.headingCopy}><Text style={s.linkText}>{weeklyOpen?'Hide weekly activity':'Weekly activity'}</Text><Text style={s.subtle}>{duration(weekTotal)} this week</Text></View>
+          <View style={{transform:[{rotate:weeklyOpen?'90deg':'0deg'}]}}><ProfileIcon name="next" size={16}/></View>
+        </Pressable>
+        {weeklyOpen && <WeeklyActivity today={today} spans={shownActivity} target={profile.target} />}
+      </>}
+      {hydrated && section === 'collection' && <>
+        <View style={[s.card,s.preferenceCard]}><DashboardLink label="Pip’s wardrobe" detail="Outfits and accessories" onPress={routes.onWardrobe}/></View>
         <IglooProgress study={study.progress} onOpen={routes.onIgloo} />
         <Achievements study={study.progress} />
       </>}
-      <View style={[s.card, s.wardrobeCard]}>
-        <View style={s.wardrobeCopy}>
-          <Text style={s.eyebrow}>WARDROBE</Text>
-          <Text accessibilityRole="header" style={s.sectionTitle}>Customize {companion}</Text>
-          <Button label="Open Wardrobe" onPress={routes.onWardrobe} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
-        </View>
-        <View pointerEvents="none" style={s.wardrobeArt}>
-          <Portrait outfit={outfit} size={176} />
-        </View>
-      </View>
-      <View style={[s.card, s.preferenceCard]}>
-        <Text accessibilityRole="header" style={s.sectionTitle}>Study preferences</Text>
-        <DashboardLink label="Daily goal and focus" detail={`${profile.target} min daily · ${timer.focusMinutes} min sessions`} onPress={() => openSettings('focus')} />
-        <DashboardLink label="Study categories" detail={profile.topics.length ? profile.topics.join(', ') : 'Choose what to study'} onPress={() => openSettings('topics')} />
-        <DashboardLink label="Reminders" onPress={() => openSettings('reminders')} />
-        <DashboardLink label="Ambient sounds" onPress={() => openSettings('sounds')} />
-      </View>
     </ScrollView>
     {settings && <ProfileSettings page={settings} setPage={setSettings} onBack={() => setSettings(null)} openedFromMenu={openedFromMenu} {...routes} />}
   </View>;
@@ -95,13 +99,6 @@ function ProfileHero({ name, companion, outfit, active }: {
   name: string; companion: string; outfit: WardrobeLayout; active: boolean;
 }) {
   const { motion } = useHomeMotionState(active);
-  const [hello, setHello] = useState(false);
-  const endHello = useCallback(() => setHello(false), []);
-  useEffect(() => {
-    if (!hello) return;
-    const timeout = setTimeout(endHello, 3250);
-    return () => clearTimeout(timeout);
-  }, [endHello, hello]);
   return <View style={s.hero}>
     <Image accessible={false} source={snowyArt} resizeMode="cover" style={s.heroLandscape} />
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -118,12 +115,11 @@ function ProfileHero({ name, companion, outfit, active }: {
       <Text style={s.heroEyebrow}>STUDY JOURNAL</Text>
       <Text style={s.heroTitle}>{name} &amp; {companion}</Text>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Say hello to ${companion}`} onPress={() => setHello(true)} style={s.heroPortrait}>
-      <View pointerEvents="none" style={s.heroPortraitArt}>
-        <Portrait outfit={outfit} size={239} motion={motion} waving={hello && motion} onFinish={endHello} />
+    <View style={s.heroPortrait}>
+      <View style={s.heroPortraitArt}>
+        <Portrait outfit={outfit} size={136} motion={motion} />
       </View>
-      {hello && <View pointerEvents="none" style={s.hello}><ProfileIcon name="heart" size={13} color="#A85F48" /><Text accessibilityLiveRegion="polite" style={s.helloText}>Hello!</Text></View>}
-    </Pressable>
+    </View>
   </View>;
 }
 
@@ -141,19 +137,15 @@ function Portrait({ outfit, size, motion = false, waving = false, onFinish }: {
 
 function StudyOverview({ focused, completed, streak }: { focused: number; completed: number; streak: ReturnType<typeof studyStreak> }) {
   const values = [
-    { label: 'Total focused', value: duration(focused), icon: 'clock', tone: s.meterSage },
-    { label: 'Completed sessions', value: String(completed), icon: 'sessions', tone: s.meterBlue },
-    { label: 'Current streak', value: `${streak.current} ${streak.current === 1 ? 'day' : 'days'}`, icon: 'snow', tone: s.meterIce },
-    { label: 'Longest streak', value: `${streak.longest} ${streak.longest === 1 ? 'day' : 'days'}`, icon: 'star', tone: s.meterGold },
-  ] as const;
-  return <View style={s.overview}>
-    <Text accessibilityRole="header" style={s.sectionTitle}>Study overview</Text>
-    <View style={s.meters}>{values.map(({ label, icon, value, tone }) =>
-      <View key={label} style={[s.meter, tone]}>
-        <View style={s.meterIcon}><ProfileIcon name={icon} size={18} /></View>
-        <View style={s.meterCopy}><Text style={s.meterValue}>{value}</Text><Text style={s.meterLabel}>{label}</Text></View>
-      </View>)}
-    </View>
+    { label:'Focused',value:duration(focused),description:'Total focused' },
+    { label:'Sessions',value:String(completed),description:'Completed sessions' },
+    { label:'Streak',value:`${streak.current}d`,description:'Current streak in days' },
+    { label:'Best streak',value:`${streak.longest}d`,description:'Longest streak in days' },
+  ];
+  return <View style={s.compactOverview}>
+    {values.map(({label,value,description}) => <View key={label} accessible accessibilityLabel={`${description}, ${value}`} style={s.compactStat}>
+      <Text style={s.compactStatValue}>{value}</Text><Text style={s.compactStatLabel}>{label}</Text>
+    </View>)}
   </View>;
 }
 
@@ -204,34 +196,28 @@ function WeeklyBar({ height, delay, active }: { height: number; delay: number; a
   return <Animated.View style={[s.barFill, active && s.todayBar, animatedStyle]} />;
 }
 
-function StreakCalendar({ today, verifiedDays, streak }: { today: string; verifiedDays: readonly string[]; streak: ReturnType<typeof studyStreak> }) {
-  const finished = useMemo(() => new Set(verifiedDays), [verifiedDays]);
-  const week = Array.from({ length: 7 }, (_, index) => shiftLocalDate(today, index - 6));
+function StreakCalendar({ today, sessions, streak, demo = false }: { today: string; sessions: readonly FocusSession[]; streak: ReturnType<typeof studyStreak>; demo?: boolean }) {
+  const [milestonesOpen,setMilestonesOpen] = useState(false);
   const next = STREAK_MILESTONES.find(target => target > streak.longest);
   return <View style={[s.card, s.streakCard]}>
+    {demo && <Text style={s.subtle}>PREVIEW · Sample activity, not saved</Text>}
     <View style={s.cardHeading}>
       <View style={s.headingCopy}><Text accessibilityRole="header" style={s.sectionTitle}>Study streak</Text><Text style={s.subtle}>{streak.current ? `${streak.current} ${streak.current === 1 ? 'day' : 'days'} in a row` : 'A fresh start whenever you’re ready.'}</Text></View>
       <View style={s.streakMark}><ProfileIcon name="snow" size={23} color={palette.goldInk} /></View>
     </View>
-    <View style={s.streakCalendar}>
-      {week.map(date => {
-        const done = finished.has(date);
-        return <View key={date} accessible accessibilityLabel={`${journalDate(date, { weekday: 'long', month: 'short', day: 'numeric' })}, ${done ? 'study completed' : 'no completed study'}${date === today ? ', today' : ''}`}
-          style={[s.streakDay, done && s.streakDayDone, date === today && s.streakDayToday]}>
-          <Text style={s.dayCaption}>{journalDate(date, { weekday: 'short' }).slice(0, 3)}</Text>
-          {done ? <ProfileIcon name="snow" size={17} color={palette.goldInk} /> : <Text style={s.inactiveDay}>·</Text>}
-          <Text style={s.dayValue}>{Number(date.slice(-2))}</Text>
-        </View>;
-      })}
-    </View>
-    <View style={s.milestoneHeading}><Text style={s.smallHeading}>Streak milestones</Text><Text style={s.subtle}>{next ? `Next milestone · ${next} days` : 'All milestones reached'}</Text></View>
-    <View style={s.milestones}>
+    <ContributionCalendar sessions={sessions} today={today} />
+    <Pressable accessibilityRole="button" accessibilityLabel="Streak milestones" aria-expanded={milestonesOpen}
+      accessibilityState={{expanded:milestonesOpen}} onPress={() => setMilestonesOpen(value => !value)} style={s.milestoneToggle}>
+      <Text style={s.smallHeading}>Milestones</Text><View style={s.milestoneHint}><Text style={s.subtle}>{next?`Next: ${next} days`:'All reached'}</Text>
+        <View style={{transform:[{rotate:milestonesOpen?'90deg':'0deg'}]}}><ProfileIcon name="next" size={14}/></View></View>
+    </Pressable>
+    {milestonesOpen && <View style={s.milestones}>
       {STREAK_MILESTONES.map(target => <View key={target} accessible accessibilityLabel={`${target} day milestone, ${target <= streak.longest ? 'reached' : 'upcoming'}`}
         style={[s.milestone, target <= streak.longest && s.milestoneEarned, next === target && s.milestoneNext]}>
         <ProfileIcon name={target <= streak.longest ? 'check' : 'star'} size={12} color={target <= streak.longest ? palette.goldInk : palette.muted} />
         <Text style={s.milestoneLabel}>{target}d</Text>
       </View>)}
-    </View>
+    </View>}
   </View>;
 }
 

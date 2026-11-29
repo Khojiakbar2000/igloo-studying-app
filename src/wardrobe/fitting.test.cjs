@@ -27,20 +27,16 @@ test('headwear fits the full head in standing, chair and study perspectives', ()
     const hat = bodyFittings({ head: 'gift-hat' }, pose, points)[0];
     assert.ok(hat.width >= points[2], 'hat brim spans the head');
     assert.ok(hat.y - hat.height / 2 < points[1], 'hat has crown clearance');
-    const band = bodyFittings({ head: 'cozy-headphones' }, pose, points)
-      .find(fit => fit.id === 'cozy-headphones-band');
-    assert.equal(band.behind, false, 'band stays visible across the crown');
-    assert.ok(band.width >= points[2]);
+    const helmet = bodyFittings({ head: 'knight-helmet' }, pose, points).find(fit => fit.id === 'knight-helmet');
+    assert(helmet.y < points[4], 'helmet stays above the eye line');
   }
 });
 
-test('standing accessories inherit the painted body and limb animation transforms', () => {
-  const fitted = fitStanding(standing, { face: 'round-glasses', leftFlipper: 'knight-flipper-left' }, false);
+test('standing accessories inherit the painted body animation transforms', () => {
+  const fitted = fitStanding(standing, { face: 'round-glasses' }, false);
   const body = standing.layers.find((layer) => layer.nm === 'body');
-  const limb = standing.layers.find((layer) => layer.nm === 'leftArm');
-  const [glasses, guard] = frameFits(fitted);
+  const [glasses] = frameFits(fitted);
   assert.equal(glasses.parent, body.ind);
-  assert.equal(guard.parent, limb.ind);
   assert.ok(glasses.ks.p.k[0] > 150 && glasses.ks.p.k[1] > 175);
   const original = fitted.layers.filter((layer) => layer.cl !== 'pip-equipment').slice(0, -1);
   assert.deepEqual(original.map(({ parent, ...layer }) => layer), standing.layers.map(({ parent, ...layer }) => layer));
@@ -49,14 +45,14 @@ test('standing accessories inherit the painted body and limb animation transform
 });
 
 test('each painted study cel has fitting coordinates and synchronized equipment through every clip', () => {
-  const outfit = { face: 'round-glasses', neck: 'scarf-lavender', head: 'cozy-headphones', back: 'gift-backpack' };
+  const outfit = { face: 'round-glasses', neck: 'scarf-lavender', head: 'knight-helmet', back: 'gift-backpack' };
   const fitted = fitStudy(study, outfit);
   const baseCels = study.layers.filter((layer) => layer.refId);
   assert.ok(baseCels.length > 60);
   for (const cel of baseCels) {
     assert.ok(studyAnchors(cel.refId), cel.refId);
     const tracks = frameFits(fitted).filter((layer) => layer.ip === cel.ip && layer.op === cel.op);
-    assert.equal(tracks.length, 6, cel.refId);
+    assert.equal(tracks.length, 4, cel.refId);
     for (const layer of tracks) assert.ok(fitted.assets.some((asset) => asset.id === layer.refId));
   }
   assert.deepEqual(fitted.layers.filter((layer) => layer.cl !== 'pip-equipment'), study.layers);
@@ -79,7 +75,7 @@ test('legacy toggles retain ownership without spending and cannot override later
   const home = createHome();
   const old = { scarf: 'lilac', glasses: true, headphones: true };
   const migrated = importLegacyAccessories(home, old);
-  assert.deepEqual(migrated.wardrobe.equipped, { neck: 'scarf-lavender', face: 'round-glasses', head: 'cozy-headphones' });
+  assert.deepEqual(migrated.wardrobe.equipped, { neck: 'scarf-lavender', face: 'round-glasses' });
   assert.equal(migrated.snowflakes, home.snowflakes);
   let changed = removeWardrobeEquipment(migrated, 'head');
   changed = removeWardrobeEquipment(changed, 'face');
@@ -89,4 +85,35 @@ test('legacy toggles retain ownership without spending and cannot override later
   assert.ok(changed.wardrobe.owned.includes('round-glasses'));
   const crowned = { ...home, wardrobe: { ...home.wardrobe, owned: [...home.wardrobe.owned, 'royal-crown'], equipped: { head: 'royal-crown' } } };
   assert.equal(importLegacyAccessories(crowned, old).wardrobe.equipped.head, 'royal-crown');
+});
+
+test('front-facing glasses meet both eye sockets and equipment follows the pose root', () => {
+  const { frontFittings } = require('./fitting.ts');
+  const { frontAnchors } = require('./poseAnchors.ts');
+  const { fitFront } = require('./lottieEquipment.ts');
+  const { createFrontPipAnimation } = require('../onboarding/pipFrontAnimation.ts');
+  const fits=frontFittings({face:'round-glasses',head:'cozy-headphones'},'onboarding-neutral');
+  const glasses=fits.find(f=>f.id==='round-glasses');
+  const theta=glasses.rotation*Math.PI/180;
+  for(const [nx,ny,ax,ay]of [[.253,.485,frontAnchors[3],frontAnchors[4]],[.731,.485,frontAnchors[5],frontAnchors[6]]]){
+    const dx=(nx-.5)*glasses.width,dy=(ny-.5)*glasses.height;
+    assert(Math.abs(glasses.x+dx*Math.cos(theta)-dy*Math.sin(theta)-ax)<.001);
+    assert(Math.abs(glasses.y+dx*Math.sin(theta)+dy*Math.cos(theta)-ay)<.001);
+  }
+  const source=createFrontPipAnimation('wave');
+  const fitted=fitFront(source,{face:'round-glasses',head:'cozy-headphones'});
+  assert(frameFits(fitted).every(l=>l.parent===1000));
+  assert.deepEqual(source.layers.filter(l=>l.ty===2),fitted.layers.filter(l=>l.ty===2&&!l.cl));
+  assert.equal(fitted.h,source.h+80);
+});
+
+test('front wardrobe renders dyed scarves and resolves old knight skins to only a helmet',()=>{
+ const {frontFittings}=require('./fitting.ts');
+ for(const neck of ['scarf-berry','scarf-lavender']){
+  const fit=frontFittings({neck},'onboarding-neutral').find(f=>f.id===neck);
+  assert.equal(fit.id,neck);assert(fit.width<0,'front scarf tail mirrors toward viewer left');assert(fit.height>0);
+ }
+ const fits=frontFittings({skin:'knight-storybook'},'onboarding-happy');
+ assert.deepEqual(fits.map(f=>f.id),['knight-helmet']);
+ for(const f of fits)assert([f.x,f.y,f.width,f.height,f.rotation].every(Number.isFinite));
 });

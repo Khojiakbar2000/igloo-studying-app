@@ -32,7 +32,8 @@ const StudyTogetherLottiePlayer = forwardRef<LottiePlayerHandle, LottiePlayerPro
         renderer: 'svg',
         loop: latest.current.loop,
         autoplay: false,
-        animationData: source,
+        // lottie-web annotates layers/assets; never mutate shared cached rigs.
+        animationData: JSON.parse(JSON.stringify(source)),
         rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: true },
       });
     } catch (error) {
@@ -42,7 +43,7 @@ const StudyTogetherLottiePlayer = forwardRef<LottiePlayerHandle, LottiePlayerPro
     animation.current = player;
     const loaded = () => {
       const state = latest.current;
-      if (state.progress !== undefined) player.goToAndStop(Math.max(0, Math.min(1, state.progress)) * player.totalFrames, true);
+      if (state.progress !== undefined) player.goToAndStop(Math.max(0, Math.min(1, state.progress)) * Math.max(0, player.totalFrames - 1), true);
       else if (state.autoPlay) player.play();
       callbacks.current.onLoaded?.();
     };
@@ -62,7 +63,7 @@ const StudyTogetherLottiePlayer = forwardRef<LottiePlayerHandle, LottiePlayerPro
 
   useEffect(() => {
     const player = animation.current;
-    if (player && progress !== undefined) player.goToAndStop(Math.max(0, Math.min(1, progress)) * player.totalFrames, true);
+    if (player && progress !== undefined) player.goToAndStop(Math.max(0, Math.min(1, progress)) * Math.max(0, player.totalFrames - 1), true);
   }, [progress]);
 
   const flattened = StyleSheet.flatten(style) as CSSProperties | undefined;

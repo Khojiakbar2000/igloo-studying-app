@@ -10,6 +10,7 @@ import { HOME_SLOTS, type HomeSlot } from './slots';
 import { WARDROBE_CATALOG_DATA, WARDROBE_EQUIPMENT_DATA, isKnownWardrobeId, wardrobeProductData, type CharacterSkinId, type EquipmentSlot, type WardrobeProductData } from '../wardrobe/model';
 import { DEFAULT_LIGHTING, restoreLighting, type RoomLighting } from './lighting';
 import { EMPTY_PIP_MAIL, restorePipMail, type PipMailState } from '../messages/pipMessages';
+import { currentWardrobeAppearance, retiredWardrobeEquipment } from '../wardrobe/appearance';
 export type HomeLayout = Partial<Record<HomeSlot, string>>;
 export type StudyRoomId = 'igloo' | 'bedroom' | 'library' | 'ocean' | 'treehouse' | 'observatory' | 'train';
 export const STUDY_ROOMS: {id: StudyRoomId; name: string; description: string; unlockSessions: number}[] = [
@@ -51,7 +52,7 @@ export type PetState = { adopted: PetId[]; active: PetId | null; names: Partial<
 export type HomeState = { gifts: GiftState; furnitureSounds: boolean; decorPlacement: DecorPlacement; garden: Garden; pets: PetState; atmosphere: AtmospherePreference; lighting: RoomLighting; mailbox: PipMailState; snowfall: boolean; snowflakes: number; owned: string[]; equipped: HomeLayout; saved: HomeLayout; previous: HomeLayout; rewardedSessionIds: string[]; originalRoom: boolean; activeRoom?: StudyRoomId; unlockedRooms?: StudyRoomId[]; roomLayouts?: Partial<Record<StudyRoomId, RoomArrangement>>; wardrobe: WardrobeState };
 const starter = HOME_CATALOG.filter(item => item.price === 0 && !item.giftOnly);
 const initialLayout = Object.fromEntries(starter.map(item => [item.slot, item.id])) as HomeLayout;
-export function createWardrobe(): WardrobeState { return { owned: ['scarf-teal', 'cozy-headphones'], equipped: { neck: 'scarf-teal' }, outfits: [{ id: 'cozy-pip', name: 'Cozy Pip', equipped: { neck: 'scarf-teal' } }] }; }
+export function createWardrobe(): WardrobeState { return { owned: ['scarf-teal'], equipped: { neck: 'scarf-teal' }, outfits: [{ id: 'cozy-pip', name: 'Cozy Pip', equipped: { neck: 'scarf-teal' } }] }; }
 export const UNLIMITED_SNOWFLAKES = 'unlimited';
 
 export function createHome(): HomeState { return { gifts: {}, furnitureSounds: true, decorPlacement: {}, garden: restoreGarden(), pets:{adopted:[],active:null,names:{},following:false}, atmosphere: 'auto', lighting: { ...DEFAULT_LIGHTING, sources: { ...DEFAULT_LIGHTING.sources } }, mailbox: { ...EMPTY_PIP_MAIL, ordinaryByDay: {} }, snowfall: true, snowflakes: 0, owned: starter.map(i => i.id), equipped: {...initialLayout}, saved: {...initialLayout}, previous: {...initialLayout}, rewardedSessionIds: [], originalRoom: false, wardrobe: createWardrobe() }; }
@@ -64,22 +65,17 @@ const legacyKnightParts: Partial<Record<EquipmentSlot, string>> = {
 function restoreWardrobe(raw: any): WardrobeState {
  const base = createWardrobe();
  const owned = [...new Set([...base.owned, ...(Array.isArray(raw?.owned) ? raw.owned.filter((id: unknown) => typeof id === 'string' && isKnownWardrobeId(id)) : [])])];
+ if (owned.includes('knight-set') && !owned.includes('knight-helmet')) owned.push('knight-helmet');
  const layout = (value: any): WardrobeLayout => {
   const result: WardrobeLayout = {};
   for (const slot of wardrobeSlotKeys) {
    const id = value?.[slot];
    if (typeof id === 'string' && owned.includes(id) && WARDROBE_EQUIPMENT_DATA[id]?.slot === slot) result[slot] = id;
   }
-  const restoredSkin = typeof value?.skin === 'string' && owned.includes(wardrobeProductDataForSkin(value.skin)?.id ?? '') && Boolean(wardrobeProductDataForSkin(value.skin));
   const legacyKnightOutfit = owned.includes('knight-set') && Object.entries(legacyKnightParts).some(([slot, id]) => value?.[slot] === id);
-  if (restoredSkin || legacyKnightOutfit) {
-   result.skin = restoredSkin ? value.skin : 'knight-storybook';
-   // The full illustration replaces its old independently overlaid armor parts.
-   const skinProduct = wardrobeProductDataForSkin(result.skin);
-   for (const slot of skinProduct?.skinCovers ?? []) delete result[slot];
-  }
-  if (!result.skin) result.neck ??= 'scarf-teal';
-  return result;
+  if (owned.includes('knight-set') && (value?.skin === 'knight-storybook' || legacyKnightOutfit) && (!result.head || retiredWardrobeEquipment(result.head))) result.head = 'knight-helmet';
+  result.neck ??= 'scarf-teal';
+  return currentWardrobeAppearance(result);
  };
  const outfits = Array.isArray(raw?.outfits) ? raw.outfits.filter((o: any) => o && typeof o.id === 'string' && typeof o.name === 'string').slice(0, MAX_WARDROBE_OUTFITS).map((o: any) => ({ id: o.id.slice(0, 80), name: o.name.trim().slice(0, 32), equipped: layout(o.equipped) })).filter((o: WardrobeOutfit) => o.name) : base.outfits;
  return { owned, equipped: layout(raw?.equipped ?? base.equipped), outfits, ...(raw?.legacyAccessoriesImported === true && { legacyAccessoriesImported: true as const }) };
@@ -91,13 +87,12 @@ export function importLegacyAccessories(home: HomeState, legacy: unknown): HomeS
  const equipped = { ...wardrobe.equipped };
  const owned = new Set(wardrobe.owned);
  if (previous && typeof previous === 'object') {
-  for (const id of ['scarf-berry', 'scarf-lavender', 'round-glasses', 'cozy-headphones']) owned.add(id);
+  for (const id of ['scarf-berry', 'scarf-lavender', 'round-glasses']) owned.add(id);
  }
  const scarf = previous?.scarf === 'berry' ? 'scarf-berry' : previous?.scarf === 'lilac' ? 'scarf-lavender' : undefined;
  if (scarf && !equipped.skin && equipped.neck === 'scarf-teal') equipped.neck = scarf;
  if (previous?.glasses === true) equipped.face ??= 'round-glasses';
- if (previous?.headphones === true && !equipped.skin) equipped.head ??= 'cozy-headphones';
- return { ...home, wardrobe: { ...wardrobe, owned: [...owned], equipped, legacyAccessoriesImported: true } };
+ return { ...home, wardrobe: { ...wardrobe, owned: [...owned], equipped: currentWardrobeAppearance(equipped), legacyAccessoriesImported: true } };
 }
 export function restoreHome(raw: any, existingSessionIds: string[]): HomeState {
  const base = createHome();
@@ -153,13 +148,13 @@ function wearWardrobeParts(current: WardrobeLayout, parts: WardrobeProductData['
   delete equipped.skin;
   equipped.neck ??= 'scarf-teal';
  }
- return equipped;
+ return currentWardrobeAppearance(equipped);
 }
 export function outfitWithProduct(current: WardrobeLayout, product: Pick<WardrobeProductData, 'skin' | 'skinCovers' | 'parts'>): WardrobeLayout {
  if (!product.skin) return wearWardrobeParts(current, product.parts);
  const equipped: WardrobeLayout = { ...current, skin: product.skin };
  for (const slot of product.skinCovers ?? []) delete equipped[slot];
- return equipped;
+ return currentWardrobeAppearance(equipped);
 }
 function wardrobeProductDataForSkin(skin: unknown) {
  return typeof skin === 'string' ? WARDROBE_CATALOG_DATA.find((item) => item.skin === skin && item.available !== false) : undefined;
@@ -173,11 +168,13 @@ export function purchaseWardrobe(home: HomeState, id: string): HomeState {
  return { ...home, snowflakes: home.snowflakes - item.price, wardrobe };
 }
 export function equipWardrobe(home: HomeState, id: string): HomeState {
+ if (retiredWardrobeEquipment(id)) return home;
  const product = wardrobeProductData(id);
  const wardrobe = home.wardrobe;
  if (product && product.available !== false && wardrobe.owned.includes(id)) {
-  if (!product.skin && Object.values(product.parts).some((piece) => !piece || !wardrobe.owned.includes(piece))) return home;
-  return { ...home, wardrobe: { ...wardrobe, equipped: outfitWithProduct(wardrobe.equipped, product) } };
+  if (id !== 'knight-set' && !product.skin && Object.values(product.parts).some((piece) => !piece || !wardrobe.owned.includes(piece))) return home;
+  const owned = id === 'knight-set' ? [...new Set([...wardrobe.owned, 'knight-helmet'])] : wardrobe.owned;
+  return { ...home, wardrobe: { ...wardrobe, owned, equipped: outfitWithProduct(wardrobe.equipped, product) } };
  }
  const piece = WARDROBE_EQUIPMENT_DATA[id];
  if (!piece || !wardrobe.owned.includes(id) || wardrobe.equipped[piece.slot] === id) return home;
@@ -214,7 +211,7 @@ export function equipWardrobeOutfit(home: HomeState, id: string): HomeState {
   }
   return typeof piece === 'string' && home.wardrobe.owned.includes(piece);
  })) as WardrobeLayout;
- return { ...home, wardrobe: { ...home.wardrobe, equipped } };
+ return { ...home, wardrobe: { ...home.wardrobe, equipped: currentWardrobeAppearance(equipped) } };
 }
 export function deleteWardrobeOutfit(home: HomeState, id: string): HomeState {
  if (id === 'cozy-pip') return home;

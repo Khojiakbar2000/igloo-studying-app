@@ -23,7 +23,7 @@ export function StudyWorld({id, layout, home, moving, visible, inspectDesk, togg
   decorate: (slot: HomeSlot) => void; interactive: boolean; discover: boolean; showObjects: boolean; onDiscover: () => void;
 }) {
   const world = worlds[id];
-  const {requestRestReaction} = usePipReactions();
+  const {playWithPip} = usePipReactions();
   const [effect, setEffect] = useState(true);
   const [hintExpired, setHintExpired] = useState(false);
   const reduced = useReducedMotion();
@@ -80,8 +80,9 @@ export function StudyWorld({id, layout, home, moving, visible, inspectDesk, togg
         onPress={interactive ? activate(slot === 'desk' ? inspectDesk : slot === 'lighting' ? toggleLamp : () => decorate(slot)) : undefined}
         label={slot === 'desk' ? 'Start a focus session' : slot === 'lighting' ? `Turn reading light ${home.lighting.sources[lamp] ? 'off' : 'on'}` : `Customize ${slot}`} />;
     })}
-    {interactive && <Pressable accessibilityRole="button" accessibilityLabel="Say hello to Pip"
-      onPress={activate(() => requestRestReaction('wave'))} style={[styles.absolute,boxStyle(pipBounds)]} />}
+    {interactive && <Pressable accessibilityRole="button" accessibilityLabel="Play with Pip"
+      accessibilityHint="Tap for a wave, celebration, stretch or smile. Available outside focus sessions."
+      onPress={activate(playWithPip)} style={[styles.absolute,boxStyle(pipBounds)]} />}
     {home.lighting.sources[lamp] && <View pointerEvents="none" style={[styles.light, boxStyle(worldBox([x+w*.73,y-h*.19,w*.17,h*.27]))]} />}
     {interactive && <Pressable accessibilityRole="switch" accessibilityLabel="Room effects" accessibilityState={{checked:effect}}
       onPress={activate(() => setEffect(value => !value))} style={[styles.absolute,boxStyle(effectsBounds)]} />}
