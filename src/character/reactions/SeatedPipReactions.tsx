@@ -7,7 +7,8 @@ import { fitStudy } from '../../wardrobe/lottieEquipment';
 import type { WardrobeLayout } from '../../home/state';
 import { useHomeMotionState } from '../../home/useHomeMotion';
 import { usePipReactions } from './PipReactionsProvider';
-import { nextFocusReaction, nextPipClip, REACTION_LABELS, type PipClip, type PipReaction } from './pipReactions';
+import { nextFocusReaction, nextRoomReaction, nextPipClip, REACTION_LABELS, type PipClip, type PipReaction } from './pipReactions';
+import { pipConfetti } from './pipConfetti';
 
 const tealSource: AnimationObject = require('../../../assets/animations/study-together-lottie/lottie/typing.json');
 const { segments } = require('../../../assets/animations/study-together-lottie/lottie/typing.segments.json');
@@ -135,12 +136,14 @@ function SeatedAnimation({ enabled = true, onAvailable, allowAmbientCoffee = tru
 
   useEffect(() => {
     if (!motion || !ready || failed || state.cue || !clip) return;
-    if (clip === 'study' && (state.phase === 'study' || alwaysStudying)) {
+    const playful = state.phase === 'idle';
+    if ((clip === 'study' && (state.phase === 'study' || alwaysStudying)) || clip === 'idle') {
       const task = setTimeout(() => {
-        const reaction = nextFocusReaction(state.phase === 'study' && state.hasExtendedFocus(), previousAmbient.current);
+        const reaction = playful ? nextRoomReaction(previousAmbient.current) : nextFocusReaction(state.hasExtendedFocus(), previousAmbient.current);
         previousAmbient.current = reaction;
         queued.current = reaction;
-      }, 9_000 + Math.random() * 16_000);
+        if (clip === 'idle') advance();
+      }, playful ? 5_000 + Math.random() * 6_000 : 9_000 + Math.random() * 16_000);
       return () => clearTimeout(task);
     }
     if (clip === 'rest-hold' && allowAmbientCoffee && state.coffeeAllowed && !coffeeTaken.current) {
@@ -172,5 +175,8 @@ function SeatedAnimation({ enabled = true, onAvailable, allowAmbientCoffee = tru
     {!failed && <LottiePlayer ref={player} source={source} style={StyleSheet.absoluteFill}
       progress={reduced ? staticFrame / source.op : undefined}
       onLoaded={() => setReady(true)} onFailure={() => setFailed(true)} onFinish={complete} />}
+    {motion && clip === 'celebrate' && <View testID="pip-confetti" pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <LottiePlayer source={pipConfetti} autoPlay loop={false} style={StyleSheet.absoluteFill} />
+    </View>}
   </View>;
 }

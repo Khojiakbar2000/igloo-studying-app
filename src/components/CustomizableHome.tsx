@@ -259,6 +259,8 @@ export function CustomizableHome({ onOpenWardrobe, onOpenTimer, onOpenCoffeeMach
      </PanoramaSprite>;
    })}
    {panoramic && <>
+     {/* A permanent keepsake fills the wall without changing saved furniture or purchases. */}
+     {!layout.wallArt && <PanoramaSprite id="decor-painting" source={HOME_ART['decor-painting']} box={PANORAMA_SLOTS.wallArt} z={PANORAMA_SLOTS.wallArt.z} />}
      <PanoramaSprite id="fireplace" source={PANORAMA_FIXTURES.fireplace} box={PANORAMA_PROPS.fireplace} z={2} shadow />
      <PanoramaSprite id="chair" source={PANORAMA_FIXTURES.chair} box={PANORAMA_PROPS.chair} z={2} shadow />
      <PanoramaSprite id="coffeeCabinet" source={PANORAMA_FIXTURES.coffeeCabinet} box={PANORAMA_PROPS.coffeeCabinet} z={3} shadow />

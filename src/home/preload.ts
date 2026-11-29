@@ -34,6 +34,7 @@ export function preloadHome(itemIds: readonly string[] = []): Promise<void> {
  const ids = [...new Set(itemIds)].filter((id) => Boolean(HOME_ART[id]));
  return Promise.all([
   preloadOne('panorama-shell', PANORAMA_SHELL),
+  preloadOne('room-keepsake', HOME_ART['decor-painting']),
   ...Object.entries(PANORAMA_FIXTURES).map(([id, art]) => preloadOne(id, art)),
   ...ids.map((id) => preloadOne(id, HOME_ART[id])),
  ]).then(() => undefined);

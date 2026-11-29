@@ -12,11 +12,12 @@ import { HomeLottie } from '../components/HomeLottie';
 import { gardenMotion } from '../garden/motion';
 import { localDateKey } from '../state/dailyGoals';
 import { GIFT_ART } from '../gifts/art';
-import { EggHatchingArt, SNOWFIELD, StoryArt, type Clip } from './StoryArt';
+import { EggHatchingArt, StoryArt, type Clip } from './StoryArt';
 import { Choice, PlanEditor, ReminderPicker, StoryButton, TargetChoices, TopicChoices } from './Preferences';
 import { BuildingProgress, DiscoverHome, FirstBlock, SnowballDiscovery } from './OriginalStoryBeats';
+import { AppBackdrop } from '../ui/AppBackdrop';
 import { useStudyProfile } from './ProfileProvider';
-import { AGE_RANGES, BEATS, CHAPTER, REFERRALS, buildPlan, companionName, restoreProfile, type Beat, type Profile } from './profile';
+import { AGE_RANGES, BEATS, CHAPTER, HATCH_TAPS, REFERRALS, buildPlan, companionName, restoreProfile, type Beat, type Profile } from './profile';
 
 export type PreviewStage = Beat | 'onboarding' | 'egg' | 'hatching' | 'celebration' | 'penguin-name' | 'personality' | 'activity' | 'build' | 'progress' | 'duration' | 'commitment' | 'focus' | 'completion' | null;
 const previewAliases: Partial<Record<NonNullable<PreviewStage>,Beat>> = {
@@ -25,7 +26,13 @@ const previewAliases: Partial<Record<NonNullable<PreviewStage>,Beat>> = {
 };
 const peep = require('../../assets/audio/igloo-window/pip-peep.wav');
 const snow = gardenMotion('snow','#F8FCFF');
-const roomArt = require('../../assets/environments/study-together/rooms/igloo-thumb.jpg');
+const aurora = require('../../assets/environments/onboarding/landscape.jpg');
+const snowfield = require('../../assets/environments/onboarding/snowfield.jpg');
+const roomArt = require('../../assets/environments/igloo/study-together-layers/room-floor-background-warm-nordic.jpg');
+
+const illustratedBeats: Partial<Record<Beat, number>> = {
+  welcome: aurora, hatch: aurora, hatched: snowfield, heart: snowfield, celebrate: snowfield,
+};
 const outfitArt = require('../../assets/wardrobe/items/royal-thumb.png');
 
 export function OnboardingFlow({ previewStage = null, onComplete }: {
@@ -43,7 +50,7 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
   const preview = __DEV__ && previewStage !== null;
   const [previewDraft,setPreviewDraft]=useState<Profile>(() => {
     const step=previewStage ? previewAliases[previewStage] ?? (previewStage as Beat) : 'welcome';
-    return {...restoreProfile(null),step,hatchTaps:BEATS.indexOf(step)>1?3:0};
+    return {...restoreProfile(null),step,hatchTaps:BEATS.indexOf(step)>1?HATCH_TAPS:0};
   });
   const draft=preview?previewDraft:stored.profile;
   const change=useCallback((patch:Partial<Profile>)=>{
@@ -66,6 +73,8 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
   const [destination,setDestination]=useState<'focus'|'igloo'|null>(null);
   const [notice,setNotice]=useState('');
   const lock=useRef(false);
+  const hatchCount=useRef(draft.hatchTaps);
+  hatchCount.current=draft.hatchTaps;
   const finishing=useRef(false);
   const nameReactionTimer=useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -89,11 +98,11 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
 
   const play=(next:Clip)=>{setClip(next);setReplay(value=>value+1);};
   const hatch=()=>{
-    if (lock.current || draft.hatchTaps>=3) return;
-    const count=draft.hatchTaps+1;
+    if (lock.current || hatchCount.current>=HATCH_TAPS) return;
+    const count=++hatchCount.current;
     change({hatchTaps:count});
-    if(count===3)celebrationSound();
-    if (!minimal) {lock.current=true;play(count===1?'crack':count===2?'shake':'hatch');}
+    if(count===HATCH_TAPS)celebrationSound();
+    if (!minimal) {lock.current=true;play(count===1?'crack':'hatch');}
   };
   const eggDone=useCallback(()=>{setClip(undefined);lock.current=false;},[]);
   const finish=useCallback(async (target:'focus'|'igloo')=>{
@@ -132,33 +141,31 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
   const small=height<720;
   switch (step) {
     case 'welcome':
-      title='Every great journey starts with a little friend.';
-      subtitle='Meet your new study companion.';
+      title='Someone’s waiting in the snow.';
+      subtitle='Come closer. The snow is very quiet tonight.';
       scene=<View style={styles.snowScene}><StoryArt transparent hero small={small} emotion="encouraging" action="wave" />
         {motion&&<HomeLottie data={snow} active />}</View>;
       footer=next('Let’s begin!','hatch');
       break;
     case 'hatch': {
       const eggClip = clip === 'crack' || clip === 'shake' || clip === 'hatch' ? clip : undefined;
-      const hatched=draft.hatchTaps===3&&!eggClip;
+      const hatched=draft.hatchTaps>=HATCH_TAPS&&!eggClip;
       title=hatched?'Hello, little one.':'Who’s inside?';
-      subtitle=hatched?'Your study buddy is here.':eggClip ? 'Someone’s stirring…' : ['Tap the egg to say hello.','A tiny crack! Try another tap.','One more gentle tap.'][draft.hatchTaps];
-      scene=<Pressable accessibilityRole={hatched ? undefined : 'button'} accessibilityLabel={hatched ? undefined : 'Tap egg'}
-        accessible={!hatched} disabled={!!eggClip||hatched} onPress={hatch}>
-        <EggHatchingArt clip={eggClip} taps={draft.hatchTaps} small={small} onFinish={eggDone} />
-      </Pressable>;
+      subtitle=hatched?'Your study buddy is here.':eggClip ? 'Someone’s stirring…' : draft.hatchTaps ? 'A tiny crack! Tap once more to meet Pip.' : 'Two gentle taps to meet your little friend.';
+      const art=<EggHatchingArt clip={eggClip} taps={draft.hatchTaps} small={small} onFinish={eggDone}/>;
+      scene=hatched?art:<Pressable accessibilityRole="button" accessibilityLabel="Tap egg" disabled={!!eggClip} onPress={hatch}>{art}</Pressable>;
       footer=hatched?next('Meet your penguin','hatched'):<StoryButton label={eggClip?'Hatching…':'Tap the egg'} disabled={!!eggClip} onPress={hatch} />;
       break;
     }
     case 'hatched':
-      title='You hatched a penguin!';
-      subtitle='Your little study buddy is ready to meet you.';
+      title='Small flippers. Big plans.';
+      subtitle='Your new study buddy would like to say hello.';
       scene=<StoryArt transparent clip="joy" small={small} emotion="excited" action="celebrate" />;
       footer=next('Say hello','greeting');
       break;
     case 'greeting':
-      title='A new little friend!';
-      subtitle='What should I call you? You can skip this.';
+      title='What should I call you?';
+      subtitle='A name or nickname is plenty. You can also skip this.';
       scene=<StoryArt transparent small emotion="encouraging" action="wave" />;
       fields=<TextInput accessibilityLabel="Your name or nickname" style={styles.nameInput} value={draft.userName}
         placeholder="Your name or nickname" placeholderTextColor={colors.link} maxLength={24}
@@ -166,7 +173,7 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
       footer=<>{next('Continue','name')}<StoryButton quiet label="Skip name" onPress={()=>{change({userName:''});move('name');}} /></>;
       break;
     case 'name':
-      title='What would you like to name your penguin?';
+      title='Give your penguin a name.';
       scene=<StoryArt transparent key={`${replay}-${clip??'idle'}`} clip={clip} small
         emotion={clip==='name'?'excited':draft.penguinName.trim()?'curious':'thinking'}
         action={clip==='name'?'celebrate':'react'} reactionKey={draft.penguinName}
@@ -191,7 +198,7 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
       footer=next('Let’s grow together','curiosity');
       break;
     case 'curiosity':
-      title='Curiosity is a kind of magic.';
+      title='What’s hiding in the snow?';
       subtitle='A tiny snowball catches your penguin’s eye.';
       scene=<SnowballDiscovery />;
       footer=next('Keep exploring','age');
@@ -212,26 +219,26 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
       footer=<>{next('Continue','discovery')}<StoryButton quiet label="Skip for now" onPress={()=>{change({topics:[],primary:null,plan:[]});move('discovery');}} /></>;
       break;
     case 'discovery':
-      title='Look what we could build!';
-      subtitle='Our very own Igloo, one snowy block at a time.';
+      title='A home starts with one block.';
+      subtitle='Here’s what you and your companion can build together.';
       scene=<DiscoverHome />;
       footer=next('Let’s build','tutorial');
       break;
     case 'tutorial':
-      title='Can you help me?';
+      title='Lay the first block.';
       subtitle='Drag the snow block onto the little foundation.';
       scene=<FirstBlock placed={draft.placedBlock} place={()=>change({placedBlock:true})} />;
       footer=next(draft.placedBlock?'See what we can build':'Continue without placing','progress');
       break;
     case 'progress':
-      title='One session at a time, we’ll build it.';
+      title='See your Igloo take shape.';
       subtitle='Focus adds a little more. Tap a milestone to preview it.';
       scene=<BuildingProgress />;
       footer=next('Choose a session length','duration');
       break;
     case 'duration':
-      title='How long should we start with?';
-      subtitle='Pick a timer length that feels kind today.';
+      title='Choose your first session.';
+      subtitle='Pick a length that feels manageable. You can change it later.';
       scene=<StoryArt transparent key={replay} clip="clock" small emotion={draft.sessionMinutes===50?'focused':'encouraging'} action="celebrate" reactionKey={draft.sessionMinutes} />;
       fields=<View style={styles.choices}>{([15,25,50] as const).map((minutes,i)=><Choice key={minutes} label={`${minutes} minutes`}
         description={['A little start','Just right','Deep focus'][i]} checked={draft.sessionMinutes===minutes}
@@ -239,34 +246,33 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
       footer=next('Set session length','target');
       break;
     case 'target':
-      title='How much time would you like to focus each day?';
+      title='Set a daily focus target.';
       subtitle='Split your daily target into sessions that suit you.';
       scene=<StoryArt transparent prop="clock" small emotion="proud" action={replay ? 'celebrate' : 'react'} reactionKey={replay} />;
       fields=<TargetChoices target={draft.target} onSelect={target=>{change({target});setReplay(value=>value+1);}} descriptions />;
       footer=<StoryButton label="Set daily target" onPress={goPlan} />;
       break;
     case 'plan':
-      title='Let’s make a little plan for you!';
+      title='Plan your first week.';
       subtitle='Seven days of ideas. Make them yours before adding them to the checklist.';
       fields=<PlanEditor draft={draft} change={change} />;
       footer=<><StoryButton label="Save my plan" onPress={()=>savePlan(true)} /><StoryButton quiet label="Skip the plan" onPress={()=>savePlan(false)} /></>;
       break;
     case 'celebrate':
-      title='YOU GOT THIS!';
-      subtitle='One little step at a time. I’ll be right here!';
+      title='You’re ready to start.';
+      subtitle='Your companion will be here when it’s time to focus.';
       scene=<StoryArt transparent hero small={small} emotion="excited" action="celebrate" />;
-      fields=<View style={styles.speech}><Text style={styles.speechText}>We’ll start when you’re ready.</Text><Text style={styles.body}>No pressure. Just a little time together.</Text></View>;
       footer=<StoryButton label="Let’s do this!" onPress={()=>{celebrationSound();move('reminders');}} />;
       break;
     case 'reminders':
-      title='Want me to remind you when it’s time to study?';
-      subtitle='I’ll save you a cozy spot!';
+      title='Make time to come back.';
+      subtitle='Pick a time for an optional study reminder.';
       scene=<StoryArt transparent clip="clock" small emotion="sleepy" action="react" />;
       fields=<ReminderPicker value={draft.reminder} onUpdate={reminder=>change({reminder})} onEnabled={()=>move('premium')} onBusy={setBusy} preview={preview} />;
       footer=<StoryButton label={draft.reminder.enabled?'Continue':'Maybe later'} disabled={busy} quiet onPress={()=>move('premium')} />;
       break;
     case 'premium':
-      title='Make your little world even more magical!';
+      title='Make the Igloo yours.';
       subtitle='A preview of the kinds of rooms and outfits you can explore in Igloo.';
       fields=<>
         <View style={styles.premiumArt}><Image source={roomArt} resizeMode="cover" style={styles.roomPreview} /><Image source={outfitArt} resizeMode="contain" style={styles.outfitPreview} /></View>
@@ -276,8 +282,7 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
       footer=next('Continue with Free','referral');
       break;
     case 'referral':
-      title='One last little question!';
-      subtitle='How did you hear about Igloo?';
+      title='How did you find Igloo?';
       scene=<StoryArt transparent small emotion={draft.referral?'happy':'playful'} action={draft.referral?'celebrate':'react'} reactionKey={draft.referral??'referral'} />;
       fields=<View style={styles.choices}>{REFERRALS.map(item=><Choice key={item} label={item} checked={draft.referral===item}
         onPress={()=>change({referral:item})} />)}</View>;
@@ -285,7 +290,7 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
         <StoryButton quiet label="Skip" onPress={()=>{change({referral:null});move('home');}} /></>;
       break;
     case 'home':
-      title='Welcome home!';
+      title='The door is open.';
       subtitle=`Ready for your first study session with ${name}?`;
       scene=<StoryArt key={replay} clip={clip} exterior emotion="encouraging" action="wave" onFinish={()=>{if(destination)void finish(destination);}} />;
       footer=<><StoryButton label={busy?'Heading inside…':'Start Focusing'} disabled={busy} onPress={()=>enter('focus')} />
@@ -293,25 +298,33 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
       break;
   }
 
+  const illustration = illustratedBeats[step];
+  const sceneFirst = Boolean(illustration) || step === 'home';
+  const sceneArt = scene && <View style={[styles.scene, sceneFirst && styles.heroScene]}>
+    {illustration && <Image accessible={false} source={illustration} resizeMode="cover" style={styles.sceneBackground} />}
+    {scene}
+  </View>;
+
   return <View style={styles.canvas}>
-    <Image accessible={false} source={SNOWFIELD} resizeMode="cover" style={styles.snowfield} />
     <SafeAreaView edges={['top','bottom','left','right']} style={styles.safe}>
+      <AppBackdrop />
       <KeyboardAvoidingView style={styles.frame} behavior={Platform.OS==='ios'?'padding':undefined}>
         <View style={styles.header}>
-          {index>0&&<IconButton label="Back to previous step" onPress={back} disabled={busy}><Chevron direction="back" /></IconButton>}
+          {index > 0 ? <IconButton label="Back to previous step" onPress={back} disabled={busy}><Chevron direction="back" /></IconButton> : <View style={styles.backSpace} />}
           <Text style={styles.wordmark}>IGLOO</Text>
           <Text style={styles.stepText}>{`CHAPTER ${chapter} OF ${total}`}</Text>
         </View>
-        <View style={styles.progress} accessibilityRole="progressbar" accessibilityLabel="Onboarding progress" accessibilityValue={{ min:1,max:total,now:chapter }}>
+        <View style={styles.progress} accessibilityRole="progressbar" accessibilityLabel="Onboarding progress" accessibilityValue={{ min:0,max:total,now:chapter }}>
           {Array.from({length:total},(_,i)=><View key={i} style={[styles.segment,i<chapter&&styles.segmentFilled]} />)}
         </View>
         <ScrollView ref={scroll} style={styles.scroller} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Animated.View key={step} entering={minimal?undefined:FadeInDown.duration(210)} style={styles.story}>
-            <View style={styles.topCopy}>
-              <Text accessibilityRole="header" style={[styles.title,step==='celebrate'&&styles.celebrate]}>{title}</Text>
+            {sceneFirst && sceneArt}
+            <View style={[styles.topCopy, sceneFirst && styles.heroCopy]}>
+              <Text accessibilityRole="header" style={[styles.title, sceneFirst && styles.heroTitle]}>{title}</Text>
               {!!subtitle&&<Text style={styles.subtitle}>{subtitle}</Text>}
             </View>
-            {scene}
+            {!sceneFirst && sceneArt}
             {fields}
           </Animated.View>
         </ScrollView>
@@ -324,29 +337,42 @@ export function OnboardingFlow({ previewStage = null, onComplete }: {
   </View>;
 }
 
-const styles=StyleSheet.create({
-  canvas:{flex:1,backgroundColor:colors.ivory},safe:{flex:1,alignItems:'center',width:'100%',maxWidth:430,alignSelf:'center',backgroundColor:colors.ivory},
-  snowfield:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
-  frame:{flex:1,width:'100%',maxWidth:430,backgroundColor:'transparent'},
-  header:{minHeight:metrics.header,flexDirection:'row',alignItems:'center',paddingHorizontal:space.lg,gap:space.sm},
-  back:{width:44,height:44,alignItems:'center',justifyContent:'center',marginLeft:-10},
-  backText:{fontSize:35,color:colors.link,marginTop:-3},wordmark:{color:colors.primary,fontSize:14,fontWeight:'900',letterSpacing:4,flex:1},
-  stepText:{fontSize:12,color:colors.ink,fontWeight:'800',letterSpacing:1},
-  progress:{flexDirection:'row',gap:4,paddingHorizontal:19,marginBottom:6},
-  segment:{flex:1,height:4,borderRadius:4,backgroundColor:colors.line},segmentFilled:{backgroundColor:colors.blue},
-  scroller:{flex:1},content:{flexGrow:1,paddingHorizontal:24,paddingTop:12,paddingBottom:15},story:{gap:11},
-  snowScene:{position:'relative'},
-  topCopy:{paddingTop:9,minHeight:70,gap:6},
-  title:{...type.display,color:colors.ink},
-  celebrate:{color:colors.goldInk},subtitle:{...type.body,color:colors.ink,maxWidth:325},
-  body:{color:colors.ink,fontSize:14,lineHeight:20,textAlign:'center'},
-  speech:{padding:11,borderRadius:15,backgroundColor:colors.ice,borderColor:colors.line,borderWidth:1},
-  speechText:{textAlign:'center',fontSize:16,fontWeight:'700',color:colors.ink},
-  keepsakes:{flexDirection:'row',justifyContent:'center',gap:18},keepsake:{width:48,height:53},
-  choices:{flexDirection:'row',flexWrap:'wrap',gap:7,justifyContent:'space-between'},
-  nameInput:{...ui.field,minHeight:metrics.button,fontSize:19,textAlign:'center'},
-  premiumArt:{height:183,borderRadius:20,backgroundColor:colors.ice,overflow:'hidden',flexDirection:'row',alignItems:'center'},
-  roomPreview:{height:'100%',width:'65%'},outfitPreview:{height:'85%',width:'35%'},
-  footer:{gap:6,paddingHorizontal:18,paddingTop:7,paddingBottom:9,borderTopColor:colors.line,borderTopWidth:1,backgroundColor:colors.paper},
-  error:{color:colors.coral,fontSize:12},
+const styles = StyleSheet.create({
+  canvas: { flex: 1, backgroundColor: colors.ice },
+  safe: { flex: 1, width: '100%', maxWidth: metrics.appWidth, alignSelf: 'center', overflow: 'hidden' },
+  frame: { flex: 1 },
+  header: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: space.sm },
+  backSpace: { width: metrics.hit, height: metrics.hit },
+  wordmark: { ...type.eyebrow, color: colors.ink, letterSpacing: 3.2, flex: 1 },
+  stepText: { ...type.eyebrow, color: colors.link, letterSpacing: .6 },
+  progress: { flexDirection: 'row', gap: 4, paddingHorizontal: 20, marginBottom: 6 },
+  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: '#C5D7E6' },
+  segmentFilled: { backgroundColor: colors.primary },
+  scroller: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  story: { gap: 14 },
+  scene: { position: 'relative', overflow: 'hidden', borderRadius: 24 },
+  heroScene: { borderWidth: 1, borderColor: colors.snow, backgroundColor: colors.iceBlue },
+  sceneBackground: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  snowScene: { position: 'relative' },
+  topCopy: { paddingHorizontal: 4, gap: 8 },
+  heroCopy: { alignItems: 'center', paddingHorizontal: 8 },
+  title: { ...type.display, color: colors.ink },
+  heroTitle: {
+    fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }),
+    fontSize: 34, lineHeight: 38, fontWeight: '400', letterSpacing: -1, textAlign: 'center',
+  },
+  subtitle: { ...type.body, color: colors.muted },
+  body: { ...type.body, color: colors.ink, textAlign: 'center' },
+  speech: { padding: 14, borderRadius: 16, backgroundColor: colors.paper, borderColor: colors.line, borderWidth: 1 },
+  speechText: { ...type.title, textAlign: 'center', color: colors.ink },
+  keepsakes: { flexDirection: 'row', justifyContent: 'center', gap: 18 },
+  keepsake: { width: 48, height: 53 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' },
+  nameInput: { ...ui.field, backgroundColor: colors.paper, minHeight: metrics.button, fontSize: 19, textAlign: 'center' },
+  premiumArt: { height: 183, borderRadius: 22, backgroundColor: colors.ice, overflow: 'hidden', flexDirection: 'row', alignItems: 'center' },
+  roomPreview: { height: '100%', width: '65%' },
+  outfitPreview: { height: '85%', width: '35%' },
+  footer: { gap: 6, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },
+  error: { ...type.caption, color: colors.coral, textAlign: 'center' },
 });

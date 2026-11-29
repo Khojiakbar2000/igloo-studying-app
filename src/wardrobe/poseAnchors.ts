@@ -79,3 +79,6 @@ export function studyAnchors(id: string): PoseAnchors | undefined {
   if (id === 'pip_reaction_smile') return [86, 98, 247, 231, 272, 309, 278];
   return id.startsWith('asset_') ? laptop[Number(id.slice(6))] : undefined;
 }
+
+// Front-facing seated artwork shares these sockets across neutral/blink/wave/happy cels.
+export const frontAnchors: PoseAnchors = [58, 42, 312, 165, 253, 278, 253];

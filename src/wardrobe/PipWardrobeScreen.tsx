@@ -10,6 +10,14 @@ import { Balance, Chevron, EmptyState, IconButton, ScreenHeader, Segmented } fro
 import { WARDROBE_CATALOG, WARDROBE_CATEGORIES, WARDROBE_EQUIPMENT, type CharacterAction, type EquipmentSlot, type WardrobeCategoryId, type WardrobeProduct, wardrobeProduct } from './catalog';
 import { PipCharacter, type FittingAction, type FittingPose } from './PipCharacter';
 import type { WardrobeLayout } from '../home/state';
+import { WinterLottie } from '../home/winter/WinterLottie';
+import { createFrontPipAnimation } from '../onboarding/pipFrontAnimation';
+import { fitFront } from './lottieEquipment';
+import { retiredWardrobeEquipment } from './appearance';
+
+// Only offer outfits that can actually be fitted to the shared character.
+const FITTED_CATALOG = WARDROBE_CATALOG.filter(item => item.available !== false);
+const FITTED_CATEGORIES = WARDROBE_CATEGORIES.filter(category => category.id === 'all' || FITTED_CATALOG.some(item => item.categories.includes(category.id)));
 
 const SLOT_LABELS: { slot: EquipmentSlot; label: string }[] = [
   { slot: 'head', label: 'Head' }, { slot: 'face', label: 'Face' }, { slot: 'neck', label: 'Scarf' },
@@ -28,7 +36,7 @@ function demoQuery() {
   if (typeof window === 'undefined') return { item: null as WardrobeProduct | null, action: 'idle' as CharacterAction };
   const query = new URLSearchParams(window.location.search);
   const product = query.get('item');
-  const item = WARDROBE_CATALOG.find((candidate) => candidate.id === product) ?? null;
+  const item = FITTED_CATALOG.find((candidate) => candidate.id === product) ?? null;
   const action = ACTIONS.some((candidate) => candidate.id === query.get('action')) ? query.get('action') as CharacterAction : 'idle';
   return { item, action };
 }
@@ -71,11 +79,11 @@ export function PipWardrobeScreen({ onBack, backLabel = 'Back to My Igloo', demo
     if (timerRef.current) clearTimeout(timerRef.current);
     if (celebrationTimer.current) clearTimeout(celebrationTimer.current);
   }, []);
-  const ownedProductIds = useMemo(() => WARDROBE_CATALOG.filter((item) => wardrobe.owned.includes(item.id)).map((item) => item.id), [wardrobe.owned]);
+  const ownedProductIds = useMemo(() => FITTED_CATALOG.filter((item) => wardrobe.owned.includes(item.id)).map((item) => item.id), [wardrobe.owned]);
   const activeProduct = previewId ? wardrobeProduct(previewId) : undefined;
   const previewLayout = useMemo(() => activeProduct ? outfitWithProduct(wardrobe.equipped, activeProduct) : wardrobe.equipped, [activeProduct, wardrobe.equipped]);
-  const visibleItems = useMemo(() => WARDROBE_CATALOG.filter((item) => (category === 'all' || item.categories.includes(category)) && (view === 'shop' || wardrobe.owned.includes(item.id))), [category, view, wardrobe.owned]);
-  const wardrobeSlotOptions = useMemo(() => Object.values(WARDROBE_EQUIPMENT).filter((item) => wardrobe.owned.includes(item.id) && !item.id.startsWith('knight-')), [wardrobe.owned]);
+  const visibleItems = useMemo(() => FITTED_CATALOG.filter((item) => (category === 'all' || item.categories.includes(category)) && (view === 'shop' || wardrobe.owned.includes(item.id))), [category, view, wardrobe.owned]);
+  const wardrobeSlotOptions = useMemo(() => Object.values(WARDROBE_EQUIPMENT).filter((item) => wardrobe.owned.includes(item.id) && !retiredWardrobeEquipment(item.id)), [wardrobe.owned]);
   const changeHome = (normal: () => void, mock: (home: HomeState) => HomeState) => {
     if (demoMode) setDemoHome((current) => mock(current ?? demoFallback));
     else normal();
@@ -148,11 +156,10 @@ export function PipWardrobeScreen({ onBack, backLabel = 'Back to My Igloo', demo
           {celebrate && <Animated.View style={[styles.sparkle, glowStyle]}><Text style={styles.sparkleText}>✦ ❄ ✦</Text></Animated.View>}
         </View>
         <PipCharacter pose={pose} animation={action} equipment={previewLayout}
-          motion={motion} style={{ width: stageSize, alignSelf: 'center' }}
-          conceptImage={activeProduct?.skin && activeProduct.available === false ? activeProduct.thumbnail : undefined} />
+          motion={motion} style={{ width: stageSize, height: stageSize, alignSelf: 'center' }} />
         <Segmented<FittingPose> label="Character pose" value={pose} onChange={id => { setPose(id); setAction('idle'); }}
-          options={[{ id: 'standing', label: 'Standing' }, { id: 'sitting', label: 'Sitting' }, { id: 'laptop', label: 'Studying' }]} />
-        {activeProduct?.skin && activeProduct.available === false ? <View style={styles.previewFoot}><Text style={styles.previewFootText}>Concept preview</Text></View> : pose === 'sitting' ? <View style={styles.actionSpacer} /> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actionRow}>
+          options={[{ id: 'standing', label: 'Relaxed' }, { id: 'sitting', label: 'Sitting' }, { id: 'laptop', label: 'Studying' }]} />
+        {pose === 'sitting' ? <View style={styles.actionSpacer} /> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actionRow}>
           {(pose === 'laptop' ? LAPTOP_ACTIONS : ACTIONS).map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: action === item.id }} onPress={() => setAction(item.id)} style={[styles.actionChip, action === item.id && styles.actionChipSelected]}><Text style={[styles.actionText, action === item.id && styles.actionTextSelected]}>{item.label}</Text></Pressable>)}
         </ScrollView>}
       </View>
@@ -166,13 +173,13 @@ export function PipWardrobeScreen({ onBack, backLabel = 'Back to My Igloo', demo
       {view === 'shop' ? <>
         <Text style={styles.sectionTitle}>Shop the wardrobe</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
-          {WARDROBE_CATEGORIES.map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: category === item.id }} onPress={() => { setCategory(item.id); setPreviewId(null); }} style={[styles.categoryChip, category === item.id && styles.categoryChipSelected]}><Text style={styles.categoryIcon}>{item.icon}</Text><Text style={[styles.categoryText, category === item.id && styles.categoryTextSelected]}>{item.label}</Text></Pressable>)}
+          {FITTED_CATEGORIES.map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: category === item.id }} onPress={() => { setCategory(item.id); setPreviewId(null); }} style={[styles.categoryChip, category === item.id && styles.categoryChipSelected]}><Text style={styles.categoryIcon}>{item.icon}</Text><Text style={[styles.categoryText, category === item.id && styles.categoryTextSelected]}>{item.label}</Text></Pressable>)}
         </ScrollView>
         {visibleItems.length ? <View style={styles.itemGrid}>{visibleItems.map((item) => <ProductCard key={item.id} item={item} owned={wardrobe.owned.includes(item.id)} equipped={isProductEquipped(item, wardrobe.equipped)} selected={previewId === item.id} balance={snowflakes} disabled={!hydrated} onPreview={() => tryOn(item)} onPurchase={() => purchase(item)} onEquip={() => equipProduct(item)} onUnequip={item.id === 'scarf-teal' ? undefined : () => unequipProduct(item)} />)}</View> : <EmptyState title="No items here yet" />}
       </> : <>
         <View style={styles.sectionHeadingRow}><View><Text style={styles.sectionTitle}>Your wardrobe</Text><Text style={styles.sectionSub}>{ownedProductIds.length} owned items</Text></View><Text style={styles.ownedStamp}>YOURS</Text></View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
-          {WARDROBE_CATEGORIES.map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: category === item.id }} onPress={() => { setCategory(item.id); setPreviewId(null); }} style={[styles.categoryChip, category === item.id && styles.categoryChipSelected]}><Text style={styles.categoryIcon}>{item.icon}</Text><Text style={[styles.categoryText, category === item.id && styles.categoryTextSelected]}>{item.label}</Text></Pressable>)}
+          {FITTED_CATEGORIES.map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: category === item.id }} onPress={() => { setCategory(item.id); setPreviewId(null); }} style={[styles.categoryChip, category === item.id && styles.categoryChipSelected]}><Text style={styles.categoryIcon}>{item.icon}</Text><Text style={[styles.categoryText, category === item.id && styles.categoryTextSelected]}>{item.label}</Text></Pressable>)}
         </ScrollView>
         {visibleItems.length ? <View style={styles.itemGrid}>{visibleItems.map((item) => <ProductCard key={item.id} item={item} owned equipped={isProductEquipped(item, wardrobe.equipped)} selected={previewId === item.id} balance={snowflakes} disabled={!hydrated} onPreview={() => tryOn(item)} onPurchase={() => purchase(item)} onEquip={() => equipProduct(item)} onUnequip={item.id === 'scarf-teal' ? undefined : () => unequipProduct(item)} />)}</View> : <EmptyState title="No owned items" detail="Visit the shop to try pieces in this category." />}
 
@@ -198,11 +205,19 @@ export function PipWardrobeScreen({ onBack, backLabel = 'Back to My Igloo', demo
   </View>;
 }
 
+function ProductArtwork({ item }: { item: WardrobeProduct }) {
+  const outfit = useMemo(() => item.skin
+    ? fitFront(createFrontPipAnimation('idle'), outfitWithProduct({}, item))
+    : null, [item]);
+  return outfit ? <View pointerEvents="none" style={styles.productArt}><WinterLottie data={outfit} playing={false} progress={0} /></View>
+    : <Image source={item.thumbnail} resizeMode="contain" style={styles.productArt} />;
+}
+
 function ProductCard({ item, owned, equipped, selected, balance, disabled, onPreview, onPurchase, onEquip, onUnequip }: { item: WardrobeProduct; owned: boolean; equipped: boolean; selected: boolean; balance: number; disabled: boolean; onPreview: () => void; onPurchase: () => void; onEquip: () => void; onUnequip?: () => void }) {
   const enough = owned || balance >= item.price;
   return <View style={[styles.productCard, selected && styles.productSelected]}>
     <Pressable accessibilityRole="button" accessibilityLabel={`Try on ${item.name}`} accessibilityState={{ selected }} onPress={onPreview} style={styles.artWell}>
-      <Image source={item.thumbnail} resizeMode="contain" style={styles.productArt} />
+      <ProductArtwork item={item} />
       <View pointerEvents="none" style={styles.tryOnHint}><Text style={styles.tryOnHintText}>TRY ON</Text></View>
       {equipped && <View style={styles.equippedBadge}><Text style={styles.equippedBadgeText}>EQUIPPED</Text></View>}
       {owned && <View style={styles.ownedDot}><Text style={styles.ownedDotText}>✓</Text></View>}

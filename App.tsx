@@ -1,5 +1,7 @@
+import { AppBackdrop } from './src/ui/AppBackdrop';
 import { ProfileProvider, useCompanionName, useStudyProfile } from './src/onboarding/ProfileProvider';
 import { FirstStudyDay } from './src/onboarding/FirstStudyDay';
+import { StudyWidgetPreview } from './src/onboarding/StudyWidget';
 import { StudyProfileScreen } from './src/profile/StudyProfileScreen';
 import { BEATS } from './src/onboarding/profile';
 import { localDateKey } from './src/state/dailyGoals';
@@ -17,10 +19,10 @@ import { IGLOO_FURNITURE } from './src/study-together/iglooLayout';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Animated, { Easing, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import {
-  BackHandler, Image, ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions,
+  BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { PomodoroProvider, usePomodoro } from './src/state/PomodoroContext';
 import { AmbientSoundProvider } from './src/ambient/AmbientSoundProvider';
 import { AmbientSoundPanel, AmbientSoundTrigger } from './src/ambient/AmbientSoundControls';
@@ -34,6 +36,7 @@ import { PenguinProvider } from './src/components/Penguin';
 import { WinterWorld } from './src/home/winter/WinterWorld';
 import { winterStage } from './src/home/winter/construction';
 import { OnboardingFlow, type PreviewStage } from './src/onboarding/OnboardingFlow';
+import { OnboardingIntroduction } from './src/onboarding/OnboardingIntroduction';
 import { DevPreviewRouter } from './src/experiments/DevPreviewRouter';
 import { StudyTogetherLottieCharacters } from './src/components/StudyTogetherLottieCharacters';
 import { CoffeeMachine, coffeeStatus } from './src/study-together/coffee/CoffeeMachine';
@@ -51,7 +54,6 @@ import { CustomizableHome } from './src/components/CustomizableHome';
 import { PipWardrobeScreen } from './src/wardrobe/PipWardrobeScreen';
 import type { StudyWindowScene } from './src/scenes/studyWindowScenes';
 
-const BG = require('./assets/environments/arctic/arctic-twilight-mobile.jpg');
 type Screen = TabId | 'wardrobe';
 
 export default function App() {
@@ -72,7 +74,7 @@ function IglooApp() {
   const [screen, setScreen] = useState<Screen>(() => {
     if (typeof window === 'undefined') return 'home';
     const preview = new URLSearchParams(window.location.search).get('preview');
-    return preview === 'study-together' ? 'friends' : preview === 'igloo-room' ? 'igloo' : preview === 'pip-wardrobe' ? 'wardrobe' : 'home';
+    return preview === 'study-together' ? 'friends' : preview === 'igloo-room' ? 'igloo' : preview === 'pip-wardrobe' ? 'wardrobe' : preview === 'you' ? 'profile' : 'home';
   });
   const [nativeOnboardingPreview,setNativeOnboardingPreview]=useState(false);
   const [previewCompleted, setPreviewCompleted] = useState(false);
@@ -96,9 +98,12 @@ function IglooApp() {
   const showYouPreview = __DEV__ && typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).get('preview') === 'you';
   const showOnboarding = !profile.completed || (previewMode && !previewCompleted);
+  if (__DEV__ && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'study-widget') {
+    return <StudyWidgetPreview />;
+  }
   if (showIglooRoomPreview) return <MainApp screen={screen} setScreen={setScreen} />;
   if (showStudyTogetherPreview) return <MainApp screen={screen} setScreen={setScreen} />;
-  if (showYouPreview) return <MainApp screen="profile" setScreen={setScreen} />;
+  if (showYouPreview) return <MainApp screen={screen} setScreen={setScreen} />;
   if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'winter-home') return <MainApp screen="home" setScreen={setScreen} />;
   if (showTodayGoalsPreview) return <MainApp screen={screen} setScreen={setScreen} />;
   if (showCustomizationPreview) return <MainApp screen="wardrobe" setScreen={setScreen} />;
@@ -113,7 +118,8 @@ function IglooApp() {
     <>
       <StatusBar barStyle="dark-content" backgroundColor={colors.ice} />
       {showOnboarding
-        ? <OnboardingFlow key={previewStage ?? 'first-run'} previewStage={previewStage} onComplete={(destination, completed) => {
+        ? <OnboardingIntroduction enabled={previewStage === 'onboarding' || (!previewMode && profile.step === 'welcome')} preview={previewMode}>
+          <OnboardingFlow key={previewStage ?? 'first-run'} previewStage={previewStage} onComplete={(destination, completed) => {
             if(!previewMode && completed.usePlan && completed.planStart) {
               importStudyPlan(completed.plan,completed.planStart);
               if(destination==='focus')selectGoal(`igloo-plan-${localDateKey()}`);
@@ -125,6 +131,7 @@ function IglooApp() {
             setScreen(destination === 'focus' && !previewMode ? 'home' : 'igloo');
             if(previewMode){setPreviewCompleted(true);setNativeOnboardingPreview(false);}
           }} />
+          </OnboardingIntroduction>
         : <>
           <MainApp screen={screen} setScreen={setScreen}
             onPreviewOnboarding={__DEV__ ? () => {
@@ -157,17 +164,10 @@ function MainApp({ screen, setScreen, wardrobeDemo = false, onPreviewOnboarding 
   const reducedMotion = useReducedMotion();
   const coffee = useCoffeeOrder(timer.mode, timer.status, screen === 'friends');
   const breaks = useBreakActivities(timer, screen === 'friends', coffee);
-  const immersiveWorld = screen === 'home' || screen === 'igloo' || screen === 'friends';
+  const immersiveWorld = screen !== 'wardrobe';
   return <View style={[styles.appViewport, screen === 'home' && styles.todayViewport]}>
     <View style={[styles.appShellFrame, desktopPreview && styles.appShellFramePreview, screen === 'home' && styles.todayShell]}>
-    {screen === 'igloo' ? <Svg pointerEvents="none" width="100%" height="100%" style={styles.snowBackdrop}>
-      <Defs>
-        <LinearGradient id="iglooIce" x1="0" y1="0" x2="0.9" y2="1"><Stop offset="0" stopColor={colors.iceBlue}/><Stop offset="0.52" stopColor={colors.snow}/><Stop offset="1" stopColor="#C2DFE4"/></LinearGradient>
-        <RadialGradient id="iglooWarm" cx="65%" cy="37%" rx="65%" ry="48%"><Stop offset="0" stopColor={colors.peach} stopOpacity=".31"/><Stop offset="1" stopColor={colors.peach} stopOpacity="0"/></RadialGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#iglooIce)"/>
-      <Rect width="100%" height="100%" fill="url(#iglooWarm)"/>
-    </Svg> : screen === 'friends' && <><ImageBackground source={BG} resizeMode="cover" style={styles.snowBackdrop} imageStyle={styles.snowBackdropImage} /><View pointerEvents="none" style={styles.snowBackdropWash} /></>}
+    {immersiveWorld && <AppBackdrop />}
     <FurnitureController key={screen}>
     <SafeAreaView style={[styles.appShell, immersiveWorld && styles.appShellImmersive]} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView style={styles.shellContent} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -223,7 +223,6 @@ function HomeScreen({ revealTimer, onTimerRevealed, onGoFriends, onOpenAward }: 
     setWorldVisible(event.nativeEvent.contentOffset.y < heroHeight + metrics.header);
   }}>
     <View style={styles.homeHero}>
-      <Image source={BG} accessible={false} resizeMode="stretch" style={[styles.todayBackdrop, { height: sceneWidth * 1.5 }]} />
       <ScreenHeader title="Today" titleColor={todayColors.ink} actions={<>
         <Balance amount={timer.home.snowflakes} winter />
         <StudyControl compact winter icon="friends" label="Open friends" onPress={onGoFriends} />
@@ -404,7 +403,7 @@ function FriendsScreen({ coffee, breaks, openCoffeeFromMail, onCoffeeOpened, ope
         <CoffeeMachine coffee={coffee} igloo={roomId === 'igloo'} menuOpen={openControls === 'coffee'}
           onMenuChange={open => { if (open) breaks.setMenu(false); setOpenControls(open ? 'coffee' : null); }} onPerformanceVisibility={setCoffeePerformance} />
         {surprises.stage}
-        <PetCorner room={roomId === 'igloo' ? 'studyIgloo' : 'shared'} visible={roomVisible} pipBusy={!!playingBreak || coffee.order?.phase === 'serving'} pipMoving={playingBreak?.activity === 'walk' || playingBreak?.activity === 'window' || coffee.order?.phase === 'serving'} />
+        <PetCorner room={roomId === 'igloo' ? 'studyIgloo' : 'shared'} visible={roomVisible} pipBusy={!!playingBreak || coffee.order?.phase === 'serving'} pipMoving={playingBreak?.activity === 'window' || coffee.order?.phase === 'serving'} />
         <WinterGarden shared menuOnly={roomId !== 'igloo'} visible={roomVisible} busy={!!playingBreak || coffee.order?.phase === 'serving'} />
         <MysteryGifts shared visible={roomVisible} menuOnly={roomId !== 'igloo'} onPlaced={onGiftPlaced} />
         <AmbientSoundTrigger placement={roomId === 'igloo' ? 'studyIgloo' : 'shared'} />
@@ -445,12 +444,8 @@ const styles = StyleSheet.create({
   shellContent: { flex: 1, minHeight: 0 },
   activeScreen: { flex: 1, minHeight: 0 },
   appShellImmersive: { backgroundColor: 'transparent' },
-  snowBackdrop: { ...StyleSheet.absoluteFillObject },
-  snowBackdropImage: { width: '100%', height: '100%' },
-  snowBackdropWash: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(248, 252, 255, 0.25)' },
   todayViewport: { backgroundColor: '#E3EDF6' },
   todayShell: { backgroundColor: todayColors.snow, borderColor: todayColors.line },
-  todayBackdrop: { position: 'absolute', top: 0, width: '100%' },
   todayIcon: { backgroundColor: todayColors.wash, borderColor: todayColors.line },
   todayHeaderIcon: { backgroundColor: todayColors.paper, borderColor: todayColors.line },
   homeViewport: { flex: 1, minWidth: 0 },

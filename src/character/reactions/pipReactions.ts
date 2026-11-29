@@ -33,7 +33,7 @@ export function nextPipClip({
 }): { clip: PipClip; cueId: number | null } {
   if (resting && phase !== 'rest') return { clip: 'wake', cueId: null };
   if (cue) return { clip: cue.reaction, cueId: cue.id };
-  if (ambient && (ambient === 'coffee' ? coffeeAllowed : phase === 'study')) return { clip: ambient, cueId: null };
+  if (ambient && (ambient === 'coffee' ? coffeeAllowed : phase !== 'rest')) return { clip: ambient, cueId: null };
   return { clip: phase === 'rest' && resting ? 'rest-hold' : phase, cueId: null };
 }
 
@@ -41,6 +41,19 @@ const STUDY_REACTIONS: ReadonlyArray<readonly [PipReaction, number]> = [
   ['blink', 7], ['look', 4], ['smile', 4], ['bored', 1],
 ];
 const LONG_REACTIONS: ReadonlyArray<readonly [PipReaction, number]> = [['stretch', 4], ['yawn', 2]];
+const ROOM_REACTIONS: ReadonlyArray<readonly [PipReaction, number]> = [
+  ['blink', 6], ['look', 4], ['smile', 4], ['wave', 2], ['stretch', 2], ['excited', 1],
+];
+
+export function nextRoomReaction(previous: PipReaction | null, random = Math.random) {
+  const candidates = ROOM_REACTIONS.filter(([reaction]) => reaction !== previous);
+  let chance = random() * candidates.reduce((total, [, weight]) => total + weight, 0);
+  for (const [reaction, weight] of candidates) {
+    chance -= weight;
+    if (chance < 0) return reaction;
+  }
+  return candidates[candidates.length - 1][0];
+}
 
 export function nextFocusReaction(extended: boolean, previous: PipReaction | null, random = Math.random) {
   const candidates = (extended ? [...STUDY_REACTIONS, ...LONG_REACTIONS] : STUDY_REACTIONS)

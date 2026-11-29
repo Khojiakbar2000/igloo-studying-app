@@ -1,3 +1,4 @@
+import { Pip } from '../character/Pip';
 import { colors } from '../theme';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,25 +7,11 @@ import { useAudioPlayer } from 'expo-audio';
 import { prepareAudioSession } from '../ambient/audioSession';
 import { usePomodoro } from '../state/PomodoroContext';
 
-const POSES = [
-  require('../../assets/animations/igloo-window/synfig/cels/pip-window_00.png'), require('../../assets/animations/igloo-window/synfig/cels/pip-window_01.png'),
-  require('../../assets/animations/igloo-window/synfig/cels/pip-window_02.png'), require('../../assets/animations/igloo-window/synfig/cels/pip-window_03.png'),
-  require('../../assets/animations/igloo-window/synfig/cels/pip-window_04.png'), require('../../assets/animations/igloo-window/synfig/cels/pip-window_05.png'),
-  require('../../assets/animations/igloo-window/synfig/cels/pip-window_06.png'), require('../../assets/animations/igloo-window/synfig/cels/pip-window_07.png'),
-  require('../../assets/animations/igloo-window/synfig/cels/pip-window_08.png'), require('../../assets/animations/igloo-window/synfig/cels/pip-window_09.png'),
-  require('../../assets/animations/igloo-window/synfig/cels/pip-window_10.png'), require('../../assets/animations/igloo-window/synfig/cels/pip-window_11.png'),
-  require('../../assets/animations/igloo-window/synfig/cels/pip-window_12.png'), require('../../assets/animations/igloo-window/synfig/cels/pip-window_13.png'),
-  require('../../assets/animations/igloo-window/synfig/cels/pip-window_14.png'), require('../../assets/animations/igloo-window/synfig/cels/pip-window_15.png'),
-];
 const WINDOW_TIMELINE = require('../../assets/animations/igloo-window/synfig/timeline.json') as {
   fps: number; cels: { id: string; pose: number; exposure: number }[];
 };
 const ACircle = Animated.createAnimatedComponent(Circle);
 // Percentage offsets within the existing My Igloo art frame.
-// Values are percentages of the room frame. The walker's seated anchor is at 57%;
-// the round window center is about 46.8%, so travel must cover the full 10.2%.
-const WINDOW_REACH_X = -10.2;
-const WINDOW_REACH_Y = -16.7;
 const STORM_FLAKES = Array.from({ length: 24 }, (_, i) => ({ x: (i * 37 + 7) % 100, y: (i * 61 + 12) % 100, r: 0.45 + (i % 4) * 0.25, dur: 2400 + (i % 5) * 650, drift: 15 + (i % 6) * 12 }));
 const ROOM_FLAKES = Array.from({ length: 12 }, (_, i) => ({ x: 8 + (i * 29) % 82, y: 34 + (i * 17) % 40, r: 1.6 + (i % 3) * 1.2, dur: 900 + (i % 6) * 270 }));
 type Beat = 'idle' | 'notice_window' | 'approach_window' | 'reach_handle' | 'open_window' | 'wind_reaction' | 'shiver' | 'close_window' | 'recover' | 'return_to_idle';
@@ -109,13 +96,7 @@ export function IglooWindowInteraction({ ready, onRunStateChange }: { ready: boo
     const say = (name: Beat, line: string) => setBeatCaption(name, line);
     if (reducedMotion) {
       say('notice_window', 'Pip hears the wind…'); await showCel('notice'); await showCel('eye_line'); if (check()) return;
-      say('approach_window', 'Pip waddles over to the window…'); await showCel('anticipation');
-      for (let i = 0; i < 4; i++) {
-        const progress = (i + 1) / 4;
-        await Promise.all([showCel(i % 2 === 0 ? 'waddle_a' : 'waddle_b'), move(px, WINDOW_REACH_X * progress, 167), move(py, WINDOW_REACH_Y * progress, 167)]);
-      }
-      await showCel('arrival');
-      say('reach_handle', 'Pip reaches the latch'); sound('latch'); await showCel('reach_latch');
+      say('reach_handle', 'A chilly breeze reaches Pip'); sound('latch'); await showCel('reach_latch');
       sound('creak'); say('open_window', 'A chilly little gust!');
       await Promise.all([showCel('resist_latch'), move(sash, .17, 250)]);
       await Promise.all([showCel('gust_surprise'), move(sash, 1, 500), move(cold, 1, 500)]); sound('gust');
@@ -124,23 +105,13 @@ export function IglooWindowInteraction({ ready, onRunStateChange }: { ready: boo
       sound('creak'); say('close_window', 'Quick, back into the warm!');
       await Promise.all([showCel('close_push'), move(sash, .77, 333)]);
       await Promise.all([showCel('close_strain'), move(sash, 0, 500), move(cold, 0, 500), move(wind, 0, 500)]); sound('close');
-      say('return_to_idle', 'Pip waddles back to his chair');
-      await Promise.all([showCel('return_step_a'), move(px, WINDOW_REACH_X * .5, 167), move(py, WINDOW_REACH_Y * .5, 167)]);
-      await Promise.all([showCel('return_step_b'), move(px, 0, 250), move(py, 0, 250)]);
+      say('return_to_idle', 'Pip is cozy in his chair');
       await showCel('settle'); complete(); return;
     }
     say('notice_window', 'Did you hear that?'); await showCel('notice'); if (check()) return;
     await showCel('eye_line'); if (check()) return;
     await showCel('curious_tilt'); if (check()) return;
-    say('approach_window', 'Pip waddles over to peek…'); await showCel('anticipation'); if (check()) return;
-    for (let i = 0; i < 4; i++) {
-      const cel = i % 2 === 0 ? 'waddle_a' : 'waddle_b';
-      const progress = (i + 1) / 4;
-      await Promise.all([showCel(cel), move(px, WINDOW_REACH_X * progress, 167, Easing.inOut(Easing.quad)), move(py, WINDOW_REACH_Y * progress, 167, Easing.inOut(Easing.quad))]);
-      if (check()) return;
-    }
-    await showCel('arrival'); if (check()) return;
-    say('reach_handle', 'A tiny flipper finds the latch'); sound('latch');
+    say('reach_handle', 'Pip enjoys the view from his chair'); sound('latch');
     await showCel('reach_latch'); if (check()) return;
     sound('creak'); say('open_window', 'He gives the stubborn latch a tug…');
     await Promise.all([showCel('resist_latch'), move(sash, .17, 250, Easing.out(Easing.quad))]); if (check()) return;
@@ -160,8 +131,6 @@ export function IglooWindowInteraction({ ready, onRunStateChange }: { ready: boo
     say('recover', 'Safe and snug again.');
     await showCel('relief'); if (check()) return;
     say('return_to_idle', 'Pip has a little wink for you');
-    await Promise.all([showCel('return_step_a'), move(px, WINDOW_REACH_X * .5, 167, Easing.inOut(Easing.cubic)), move(py, WINDOW_REACH_Y * .5, 167, Easing.inOut(Easing.cubic))]); if (check()) return;
-    await Promise.all([showCel('return_step_b'), move(px, 0, 250, Easing.inOut(Easing.cubic)), move(py, 0, 250, Easing.inOut(Easing.cubic))]); if (check()) return;
     await showCel('settle'); if (check()) return; complete();
   }, [busy, cold, complete, onRunStateChange, px, py, ready, reducedMotion, sash, sound, wind]);
 
@@ -189,11 +158,11 @@ export function IglooWindowInteraction({ ready, onRunStateChange }: { ready: boo
   }} style={StyleSheet.absoluteFill}>
     <View style={s.windowBox}>
       {busy && <WindowArtwork stormOpacity={stormOpacity} flakeDrift={wind} sashAngle={sashAngle} open={sash} />}
-      <Pressable accessibilityRole="button" accessibilityLabel={ready ? 'Tap the round window. Pip will walk over and open it.' : 'Pip is getting ready at his desk'} onPress={() => void play()} disabled={!ready || busy} style={s.windowTap} />
+      <Pressable accessibilityRole="button" accessibilityLabel={ready ? 'Open the round window and let Pip enjoy the view.' : 'Pip is getting ready at his desk'} onPress={() => void play()} disabled={!ready || busy} style={s.windowTap} />
     </View>
     <RoomSnow opacity={roomSnowOpacity} wind={wind} active={beat === 'wind_reaction' || beat === 'shiver' || beat === 'close_window'} />
     {busy && <Animated.View pointerEvents="none" style={[s.pip, { transform: [{ translateX: characterX }, { translateY: characterY }] }]}>
-      <View style={s.pipScale}><Image source={POSES[pose]} resizeMode="contain" style={s.pipImage} /></View>
+      <View style={s.pipScale}><Pip action={beat === 'shiver' ? 'shiver' : beat === 'reach_handle' || beat === 'open_window' || beat === 'close_window' ? 'wave' : 'look'} equipped={timer.home.wardrobe.equipped} enabled={!reducedMotion} reactionKey={beat} /></View>
     </Animated.View>}
     {busy && <View pointerEvents="none" style={s.sceneCaption}><Text style={s.captionText}>{caption}</Text></View>}
     {focusActive && busy && <View pointerEvents="none" style={s.focusPill}><Text style={s.focusText}>Your focus timer keeps running</Text></View>}
